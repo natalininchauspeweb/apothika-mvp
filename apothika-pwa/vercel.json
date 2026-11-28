@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/manifest.webmanifest",
-      "destination": "https://TU-BACKEND-URL/api/manifest.webmanifest"
+      "destination": "https://apothika-mvp-production.up.railway.app/api/manifest.webmanifest"
     },
     {
       "source": "/pwa-icon/:path*",
-      "destination": "https://TU-BACKEND-URL/api/pwa-icon/:path*"
+      "destination": "https://apothika-mvp-production.up.railway.app/api/pwa-icon/:path*"
     },
     {
       "source": "/(.*)",
