@@ -131,11 +131,11 @@ function fillDemoCredentials(email, password) {
           </div>
         </form>
 
-        <p class="text-center text-sm text-brand-muted">
+        <p class="text-center text-xs sm:text-sm text-brand-muted">
           ¿Todavía no sos parte del club?
           <RouterLink
             :to="{ name: 'register' }"
-            class="font-bold text-brand-secondary hover:underline"
+            class="font-bold text-brand-secondary hover:underline whitespace-nowrap"
           >
             Creá tu cuenta gratis
           </RouterLink>
