@@ -1,8 +1,9 @@
-const CACHE_NAME = 'apothika-shell-v1';
+const CACHE_NAME = 'apothika-shell-v4';
+
 const STATIC_ASSETS = [
   '/',
-  '/manifest.json',
-  '/icons/apothika-icon.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-192-verde.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -27,22 +28,42 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  const url = new URL(request.url);
 
-  // Solo manejamos GET y nunca interceptamos endpoints de la API ni extensiones
-  if (request.method !== 'GET' || request.url.includes('/api/')) {
+  // Solo interceptamos peticiones GET del mismo origen y nunca cacheamos la API ni los recursos dinámicos de la PWA
+  if (
+    request.method !== 'GET' ||
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/manifest.webmanifest' ||
+    url.pathname === '/manifest-farmacia.webmanifest' ||
+    url.pathname.startsWith('/pwa-icon/')
+  ) {
     return;
   }
 
-  // Estrategia Network-First con respaldo en caché
+  // Estrategia Network-First con respaldo en caché y fallback al App Shell (SPA)
   event.respondWith(
     fetch(request)
       .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+        if (response && response.ok && response.type === 'basic') {
+          const responseClone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
         }
         return response;
       })
-      .catch(() => caches.match(request))
+      .catch(async () => {
+        const cachedResponse = await caches.match(request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+
+        // Si el usuario recarga una ruta interna de Vue Router sin conexión, servimos el App Shell
+        if (request.mode === 'navigate') {
+          return caches.match('/');
+        }
+
+        return Response.error();
+      })
   );
 });

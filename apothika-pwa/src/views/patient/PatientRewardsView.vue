@@ -1,13 +1,12 @@
 <script setup>
 import { computed, inject, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Check, Coins, Gift, Lock, Sparkles, Ticket } from 'lucide-vue-next';
+import { Check, Coins, Gift, Loader2, Lock, Sparkles, Ticket } from 'lucide-vue-next';
 import { useAuth } from '../../composables/useAuth';
 import { fetchPatientRewards, redeemPatientReward } from '../../services/patient';
 import { updateLocalPoints } from '../../services/auth';
 import { globalFeedbackKey } from '../../symbols/inject';
 import BaseLoader from '../../components/BaseLoader.vue';
-import LoaderButton from '../../components/form/LoaderButton.vue';
 
 const router = useRouter();
 const { loggedUser } = useAuth();
@@ -19,6 +18,10 @@ const confirmingRewardId = ref(null);
 const redeemingRewardId = ref(null);
 
 const currentBalance = computed(() => loggedUser.value.points_balance || 0);
+
+function formatPoints(value) {
+  return new Intl.NumberFormat('es-AR').format(value || 0);
+}
 
 async function loadRewards() {
   isLoading.value = true;
@@ -90,7 +93,7 @@ onMounted(() => {
 
       <div class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-game-gold/30 border-2 border-game-gold text-brand-primary font-extrabold text-base">
         <Coins class="w-5 h-5" aria-hidden="true" />
-        <span>{{ new Intl.NumberFormat('es-AR').format(currentBalance) }} pts</span>
+        <span>{{ formatPoints(currentBalance) }} pts</span>
       </div>
     </section>
 
@@ -147,7 +150,7 @@ onMounted(() => {
 
               <span class="absolute top-3 right-3 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-brand-primary text-white font-extrabold text-xs shadow-xs">
                 <Coins class="w-3.5 h-3.5 text-game-gold" aria-hidden="true" />
-                <span>{{ reward.points_cost }} pts</span>
+                <span>{{ formatPoints(reward.points_cost) }} pts</span>
               </span>
             </div>
 
@@ -172,33 +175,41 @@ onMounted(() => {
               </div>
               <p class="text-xs font-semibold text-brand-muted inline-flex items-center gap-1.5">
                 <Lock class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                <span>Te faltan {{ reward.points_cost - currentBalance }} pts para canjear</span>
+                <span>Te faltan {{ formatPoints(reward.points_cost - currentBalance) }} pts para canjear</span>
               </p>
             </div>
 
             <!-- Confirmación en dos pasos para evitar canjes accidentales -->
-            <div v-else-if="confirmingRewardId === reward.id" class="space-y-2 rounded-xl bg-brand-surface p-3">
+            <div
+              v-else-if="confirmingRewardId === reward.id"
+              class="space-y-2.5 rounded-xl bg-brand-surface p-3"
+            >
               <p class="text-xs font-bold text-brand-primary text-center">
-                ¿Canjear por {{ reward.points_cost }} pts?
+                ¿Canjear por {{ formatPoints(reward.points_cost) }} pts?
               </p>
-              <div class="grid grid-cols-2 gap-2">
+              <div class="flex items-center gap-2">
                 <button
                   type="button"
-                  class="px-3 py-2 rounded-xl border-2 border-gray-300 bg-white text-xs font-bold text-brand-muted hover:bg-gray-50 cursor-pointer"
+                  class="h-10 px-3.5 rounded-xl border-2 border-gray-300 bg-white text-xs font-bold text-brand-muted hover:text-brand-primary hover:bg-gray-50 whitespace-nowrap shrink-0 transition cursor-pointer disabled:opacity-50"
                   :disabled="Boolean(redeemingRewardId)"
                   @click="confirmingRewardId = null"
                 >
                   Cancelar
                 </button>
-                <LoaderButton
+                <button
                   type="button"
-                  variant="success"
-                  :loading="redeemingRewardId === reward.id"
+                  class="btn-duo flex-1 h-10 px-3 rounded-xl bg-game-success text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition cursor-pointer disabled:opacity-60"
+                  :disabled="Boolean(redeemingRewardId)"
                   @click="handleConfirmRedeem(reward)"
                 >
-                  <Check class="w-4 h-4" aria-hidden="true" />
-                  <span>Sí, canjear</span>
-                </LoaderButton>
+                  <Loader2
+                    v-if="redeemingRewardId === reward.id"
+                    class="w-4 h-4 shrink-0 animate-spin"
+                    aria-hidden="true"
+                  />
+                  <Check v-else class="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{{ redeemingRewardId === reward.id ? 'Canjeando...' : 'Confirmar' }}</span>
+                </button>
               </div>
             </div>
 

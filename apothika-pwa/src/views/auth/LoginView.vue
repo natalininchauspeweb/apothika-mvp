@@ -108,7 +108,7 @@ function fillDemoCredentials(email, password) {
             </p>
           </div>
 
-        <div>
+          <div>
             <BaseLabel for="login-password">Contraseña</BaseLabel>
             <BasePasswordInput
               id="login-password"
@@ -169,9 +169,30 @@ function fillDemoCredentials(email, password) {
         </div>
       </section>
 
-      <p class="text-center text-xs text-brand-muted">
-        Impulsado por <strong class="font-bold text-apothika-emerald">APOTHIKA</strong>
-      </p>
+      <footer class="pt-1 text-center text-xs text-brand-muted space-y-1.5">
+        <p>
+          Impulsado por
+          <strong class="font-bold text-apothika-emerald">APOTHIKA</strong>
+        </p>
+        <nav
+          aria-label="Información legal y contacto"
+          class="flex items-center justify-center gap-2.5"
+        >
+          <RouterLink
+            :to="{ name: 'privacy' }"
+            class="underline-offset-2 hover:text-brand-primary hover:underline transition"
+          >
+            Política de privacidad
+          </RouterLink>
+          <span aria-hidden="true" class="opacity-50">·</span>
+          <RouterLink
+            :to="{ name: 'contact' }"
+            class="underline-offset-2 hover:text-brand-primary hover:underline transition"
+          >
+            Contacto
+          </RouterLink>
+        </nav>
+      </footer>
     </div>
   </main>
 </template>

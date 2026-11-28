@@ -1,0 +1,20 @@
+{
+  "id": "/farmacia",
+  "name": "APOTHIKA — Panel Farmacia",
+  "short_name": "APOTHIKA",
+  "description": "Plataforma de fidelización y gestión de mostrador para farmacias independientes.",
+  "start_url": "/farmacia",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#165A4B",
+  "icons": [
+    {
+      "src": "/icons/icon-192-verde.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

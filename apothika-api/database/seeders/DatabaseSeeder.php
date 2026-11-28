@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             UserSeeder::class,
             RewardSeeder::class,
             TriviaSeeder::class,
+            AssetSeeder::class,
         ]);
     }
-} 
+}

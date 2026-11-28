@@ -104,7 +104,7 @@ onMounted(() => {
         </div>
 
         <h1 class="text-2xl sm:text-3xl font-extrabold text-apothika-emerald">
-          {{ pharmacy?.name || loggedUser.pharmacy?.name || 'Panel de Farmacia' }}
+          {{ pharmacy?.name || loggedUser.pharmacy?.name || 'Panel de farmacia' }}
         </h1>
 
         <p class="text-sm text-brand-muted">
@@ -299,5 +299,30 @@ onMounted(() => {
         </ul>
       </section>
     </template>
+
+    <footer class="pt-2 pb-4 text-center text-xs text-brand-muted space-y-1.5">
+      <p>
+        <strong class="font-bold text-apothika-emerald">APOTHIKA</strong>
+        · Gestión de fidelización farmacéutica
+      </p>
+      <nav
+        aria-label="Información legal y contacto"
+        class="flex items-center justify-center gap-2.5"
+      >
+        <RouterLink
+          :to="{ name: 'privacy' }"
+          class="underline-offset-2 hover:text-apothika-emerald hover:underline transition"
+        >
+          Política de privacidad
+        </RouterLink>
+        <span aria-hidden="true" class="opacity-50">·</span>
+        <RouterLink
+          :to="{ name: 'contact' }"
+          class="underline-offset-2 hover:text-apothika-emerald hover:underline transition"
+        >
+          Contacto
+        </RouterLink>
+      </nav>
+    </footer>
   </main>
 </template>

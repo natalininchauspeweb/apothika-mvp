@@ -9,7 +9,6 @@ import {
   Palette,
   QrCode,
   Sparkles,
-  Store,
   Ticket,
   User,
 } from 'lucide-vue-next';
@@ -88,17 +87,36 @@ onMounted(async () => {
 
   const freshUser = await syncAuthSession();
 
-  if (freshUser) {
-    if (route.meta.theme === 'b2b' || freshUser.role === 'pharmacy') {
-      applyPharmacyB2BTheme(freshUser.pharmacy);
-      document.title = route.meta.title ? `${route.meta.title} — APOTHIKA` : 'APOTHIKA';
-    } else {
-      applyPatientTheme(freshUser.pharmacy);
-      const brandName = freshUser.pharmacy?.name || pharmacyBranding.value.name || 'APOTHIKA';
-      document.title = route.meta.title ? `${route.meta.title} — ${brandName}` : brandName;
-    }
-  } else if (route.meta.requiresAuth) {
+  if (!freshUser && route.meta.requiresAuth) {
     await router.push({ name: 'login' });
+    return;
+  }
+
+  const isB2B =
+    route.meta.theme === 'b2b' ||
+    (route.meta.theme === 'auto' && freshUser?.role === 'pharmacy');
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+
+  if (isB2B) {
+    applyPharmacyB2BTheme(freshUser?.pharmacy || null);
+    document.title = route.meta.title ? `${route.meta.title} — APOTHIKA` : 'APOTHIKA';
+    if (metaTheme) {
+      metaTheme.setAttribute('content', '#165A4B');
+    }
+  } else {
+    applyPatientTheme(freshUser?.pharmacy || null);
+    const brandName = freshUser?.pharmacy?.name || pharmacyBranding.value.name || 'APOTHIKA';
+    document.title = route.meta.title ? `${route.meta.title} — ${brandName}` : brandName;
+
+    const b2cColor =
+      freshUser?.pharmacy?.primary_color ||
+      pharmacyBranding.value?.primary_color ||
+      pharmacyBranding.value?.primaryColor;
+
+    if (metaTheme && b2cColor) {
+      metaTheme.setAttribute('content', b2cColor);
+    }
   }
 });
 </script>
@@ -119,9 +137,19 @@ onMounted(async () => {
           :to="loggedUser.role === 'pharmacy' ? { name: 'pharmacy.dashboard' } : { name: 'patient.home' }"
           class="inline-flex items-center gap-2.5 font-heading font-extrabold text-lg tracking-tight shrink-0"
         >
-          <!-- Logo dinámico en vista Paciente (B2C) -->
+          <!-- Isotipo oficial de APOTHIKA en panel B2B -->
+          <img
+            v-if="loggedUser.role === 'pharmacy'"
+            src="/icons/icon-192.png"
+            alt="Isotipo de APOTHIKA"
+            width="32"
+            height="32"
+            class="w-8 h-8 object-contain shrink-0"
+          />
+
+          <!-- Logo dinámico White-Label en vista Paciente (B2C) -->
           <span
-            v-if="loggedUser.role !== 'pharmacy' && pharmacyBranding.logo_url"
+            v-else-if="pharmacyBranding.logo_url"
             class="h-9 px-1.5 py-1 rounded-xl bg-white inline-flex items-center justify-center shrink-0 shadow-xs"
           >
             <img
@@ -131,14 +159,12 @@ onMounted(async () => {
             />
           </span>
 
-          <!-- Ícono de respaldo si no hay logo o si está en panel B2B APOTHIKA -->
+          <!-- Respaldo accesible si la farmacia aún no cargó logo -->
           <span
             v-else
-            class="w-8 h-8 rounded-xl inline-flex items-center justify-center shrink-0"
-            :class="loggedUser.role === 'pharmacy' ? 'bg-apothika-mint text-apothika-emerald' : 'bg-brand-secondary text-white'"
+            class="w-8 h-8 rounded-xl bg-brand-secondary text-white inline-flex items-center justify-center shrink-0"
           >
-            <Store v-if="loggedUser.role === 'pharmacy'" class="w-4 h-4" aria-hidden="true" />
-            <User v-else class="w-4 h-4" aria-hidden="true" />
+            <User class="w-4 h-4" aria-hidden="true" />
           </span>
 
           <span>
@@ -190,7 +216,8 @@ onMounted(async () => {
     <!-- Notificación global flotante (siempre visible sin importar el scroll) -->
     <div
       v-if="feedback.message"
-      class="fixed top-20 inset-x-0 z-40 px-4 pointer-events-none"
+      class="fixed inset-x-0 z-40 px-4 pointer-events-none"
+      :class="loggedUser.id ? 'top-20' : 'top-4'"
     >
       <div class="max-w-3xl mx-auto pointer-events-auto shadow-lg rounded-2xl bg-white">
         <NotificationBox :content="feedback" @close="clearFeedback" />

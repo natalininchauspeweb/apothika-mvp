@@ -12,7 +12,7 @@ class RewardSeeder extends Seeder
         DB::table('rewards')->insert([
             [
                 'pharmacy_id' => 1,
-                'title' => 'Control de Presión Arterial sin cargo',
+                'title' => 'Control de presión arterial sin cargo',
                 'description' => 'Medición profesional en gabinete farmacéutico con registro de evolución y asesoramiento preventivo.',
                 'points_cost' => 50,
                 'image_path' => null,
@@ -22,7 +22,7 @@ class RewardSeeder extends Seeder
             ],
             [
                 'pharmacy_id' => 1,
-                'title' => '15% OFF en Dermocosmética seleccionada',
+                'title' => '15 % de descuento en dermocosmética seleccionada',
                 'description' => 'Válido en limpiadores, sérums y cremas hidratantes de líneas dermocosméticas participantes en mostrador.',
                 'points_cost' => 200,
                 'image_path' => null,
@@ -32,7 +32,7 @@ class RewardSeeder extends Seeder
             ],
             [
                 'pharmacy_id' => 1,
-                'title' => '20% OFF en Protectores Solares FPS 50+',
+                'title' => '20 % de descuento en protectores solares FPS 50+',
                 'description' => 'Cuidá tu piel todo el año. Aplicable a protectores faciales y corporales dermatológicamente testeados.',
                 'points_cost' => 280,
                 'image_path' => null,
@@ -42,8 +42,8 @@ class RewardSeeder extends Seeder
             ],
             [
                 'pharmacy_id' => 1,
-                'title' => '25% OFF en Suplementos y Vitaminas',
-                'description' => 'Descuento directo en Vitamina C, Magnesio y complejos multivitamínicos de venta libre.',
+                'title' => '25 % de descuento en suplementos y vitaminas',
+                'description' => 'Descuento directo en vitamina C, magnesio y complejos multivitamínicos de venta libre.',
                 'points_cost' => 320,
                 'image_path' => null,
                 'is_active' => true,
@@ -52,7 +52,7 @@ class RewardSeeder extends Seeder
             ],
             [
                 'pharmacy_id' => 1,
-                'title' => 'Voucher $5.000 ARS en Perfumería y Cuidado Personal',
+                'title' => 'Cupón de $5.000 ARS en perfumería y cuidado personal',
                 'description' => 'Aplicable en compras superiores a $20.000 ARS en artículos de perfumería, higiene y cuidado capilar.',
                 'points_cost' => 450,
                 'image_path' => null,

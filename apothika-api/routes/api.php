@@ -8,6 +8,11 @@ use App\Http\Controllers\Api\PharmacyPointsController;
 use App\Http\Controllers\Api\RewardController;
 use App\Http\Controllers\Api\TriviaController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\PwaManifestController;
+
+Route::get('/manifest.webmanifest', [PwaManifestController::class, 'manifest']);
+Route::get('/pwa-icon/{size}', [PwaManifestController::class, 'icon'])
+    ->whereIn('size', ['192', '512']);
 
 /*
 |--------------------------------------------------------------------------

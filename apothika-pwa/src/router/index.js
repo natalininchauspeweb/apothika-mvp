@@ -12,6 +12,8 @@ import PharmacyDashboardView from '../views/pharmacy/PharmacyDashboardView.vue';
 import PharmacyCounterView from '../views/pharmacy/PharmacyCounterView.vue';
 import PharmacyRewardsView from '../views/pharmacy/PharmacyRewardsView.vue';
 import PharmacyBrandingView from '../views/pharmacy/PharmacyBrandingView.vue';
+import PrivacyPolicyView from '../views/legal/PrivacyPolicyView.vue';
+import ContactView from '../views/legal/ContactView.vue';
 
 const routes = [
   {
@@ -53,7 +55,7 @@ const routes = [
       requiresAuth: true,
       role: 'patient',
       theme: 'b2c',
-      title: 'Mi Club',
+      title: 'Mi club',
     },
   },
   {
@@ -97,7 +99,7 @@ const routes = [
       requiresAuth: true,
       role: 'pharmacy',
       theme: 'b2b',
-      title: 'Panel Farmacia',
+      title: 'Panel de farmacia',
     },
   },
   {
@@ -130,7 +132,25 @@ const routes = [
       requiresAuth: true,
       role: 'pharmacy',
       theme: 'b2b',
-      title: 'Marca Blanca',
+      title: 'Marca blanca',
+    },
+  },
+  {
+    path: '/privacidad',
+    name: 'privacy',
+    component: PrivacyPolicyView,
+    meta: {
+      theme: 'auto',
+      title: 'Política de privacidad',
+    },
+  },
+  {
+    path: '/contacto',
+    name: 'contact',
+    component: ContactView,
+    meta: {
+      theme: 'b2b',
+      title: 'Contacto',
     },
   },
   {
@@ -170,17 +190,60 @@ router.beforeEach((to) => {
   return true;
 });
 
+function syncPwaIdentity({ isB2B, themeColor }) {
+  const targetManifest = isB2B
+    ? '/manifest-farmacia.webmanifest'
+    : '/manifest.webmanifest';
+
+  const currentManifest = document.querySelector('link[rel="manifest"]');
+  if (currentManifest && currentManifest.getAttribute('href') !== targetManifest) {
+    // Reemplazar el nodo fuerza a Chrome a recargar el manifiesto activo al instante
+    const nextManifest = document.createElement('link');
+    nextManifest.rel = 'manifest';
+    nextManifest.href = targetManifest;
+    currentManifest.replaceWith(nextManifest);
+  }
+
+  const targetIcon = isB2B ? '/icons/icon-192-verde.png' : '/pwa-icon/192';
+
+  const appleIcon = document.querySelector('link[rel="apple-touch-icon"]');
+  if (appleIcon && appleIcon.getAttribute('href') !== targetIcon) {
+    appleIcon.setAttribute('href', targetIcon);
+  }
+
+  const favicon = document.querySelector('link[rel="icon"]');
+  if (favicon && favicon.getAttribute('href') !== targetIcon) {
+    favicon.setAttribute('href', targetIcon);
+  }
+
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme && themeColor) {
+    metaTheme.setAttribute('content', themeColor);
+  }
+}
+
 router.afterEach((to) => {
   const user = getLoggedUserSnapshot();
   const { applyPatientTheme, applyPharmacyB2BTheme, pharmacyBranding } = useTheme();
+  const isB2B =
+    to.meta.theme === 'b2b' ||
+    (to.meta.theme === 'auto' && user.role === 'pharmacy');
 
-  if (to.meta.theme === 'b2b') {
+  if (isB2B) {
     applyPharmacyB2BTheme(user.pharmacy || null);
     document.title = to.meta.title ? `${to.meta.title} — APOTHIKA` : 'APOTHIKA';
+    syncPwaIdentity({ isB2B: true, themeColor: '#165A4B' });
   } else {
     applyPatientTheme(user.pharmacy || null);
     const brandName = user.pharmacy?.name || pharmacyBranding.value.name || 'APOTHIKA';
+    const b2cColor =
+      user.pharmacy?.primary_color ||
+      pharmacyBranding.value?.primary_color ||
+      pharmacyBranding.value?.primaryColor ||
+      null;
+
     document.title = to.meta.title ? `${to.meta.title} — ${brandName}` : brandName;
+    syncPwaIdentity({ isB2B: false, themeColor: b2cColor });
   }
 });
 

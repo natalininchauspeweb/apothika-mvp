@@ -161,12 +161,12 @@ onMounted(() => {
 
 <template>
   <main class="max-w-3xl mx-auto w-full px-4 py-6 space-y-6">
-    <!-- Hero: Saludo y Saldo Principal -->
+    <!-- Hero: Saludo y saldo principal -->
     <section class="card-duo p-6 space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="space-y-1">
           <p class="text-xs font-bold uppercase tracking-wider text-brand-secondary">
-            {{ pharmacyBranding.name }} · Club de Beneficios
+            {{ pharmacyBranding.name }} · Club de beneficios
           </p>
           <h1 class="text-2xl sm:text-3xl font-extrabold text-brand-primary">
             Hola, {{ loggedUser.name }}
@@ -214,7 +214,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <!-- Nivel del Club y Multiplicador OTC -->
+    <!-- Nivel del club y multiplicador OTC -->
     <section v-if="tier" class="card-duo p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="inline-flex items-center gap-2">
@@ -271,7 +271,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <!-- Pase Digital QR para Mostrador -->
+    <!-- Pase digital QR para mostrador -->
     <section class="card-duo p-6 space-y-5">
       <div class="flex items-start justify-between gap-3">
         <div class="space-y-1">
@@ -325,7 +325,7 @@ onMounted(() => {
       </div>
     </section>
 
-    <!-- Historial de Movimientos con Filtros y Paginación -->
+    <!-- Historial de movimientos con filtros y paginación -->
     <section class="card-duo p-6 space-y-5">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="inline-flex items-center gap-2">
@@ -451,5 +451,30 @@ onMounted(() => {
         </button>
       </nav>
     </section>
+
+    <footer class="pt-2 pb-4 text-center text-xs text-brand-muted space-y-1.5">
+      <p>
+        Impulsado por
+        <strong class="font-bold text-apothika-emerald">APOTHIKA</strong>
+      </p>
+      <nav
+        aria-label="Información legal y contacto"
+        class="flex items-center justify-center gap-2.5"
+      >
+        <RouterLink
+          :to="{ name: 'privacy' }"
+          class="underline-offset-2 hover:text-brand-primary hover:underline transition"
+        >
+          Política de privacidad
+        </RouterLink>
+        <span aria-hidden="true" class="opacity-50">·</span>
+        <RouterLink
+          :to="{ name: 'contact' }"
+          class="underline-offset-2 hover:text-brand-primary hover:underline transition"
+        >
+          Contacto
+        </RouterLink>
+      </nav>
+    </footer>
   </main>
 </template>

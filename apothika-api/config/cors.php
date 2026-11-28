@@ -6,11 +6,11 @@ return [
     'allowed_methods' => ['*'],
 
     // Orígenes permitidos para nuestra PWA en desarrollo local (Vite usa 5173 por defecto)
-    'allowed_origins' => [
-        'http://localhost:5173',
-        'http://127.0.0.1:5173',
-        'http://localhost:4173',
-    ],
+'allowed_origins' => [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://192.168.0.51:5173',
+],
 
     'allowed_origins_patterns' => [],
 

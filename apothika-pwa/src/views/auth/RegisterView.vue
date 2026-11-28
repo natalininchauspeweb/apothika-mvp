@@ -72,11 +72,20 @@ async function handleSubmit() {
     <div class="w-full max-w-md space-y-6">
       <section class="card-duo p-6 sm:p-8 space-y-6">
         <div class="text-center space-y-3">
-          <div
-            class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-secondary/15 text-brand-primary font-bold text-xs tracking-wide uppercase"
-          >
-            <Sparkles class="w-4 h-4 text-brand-secondary" aria-hidden="true" />
-            <span>{{ pharmacyBranding.name }}</span>
+          <div class="inline-flex items-center justify-center">
+            <img
+              v-if="pharmacyBranding.logo_url"
+              :src="pharmacyBranding.logo_url"
+              :alt="`Logo de ${pharmacyBranding.name}`"
+              class="h-14 w-auto object-contain"
+            />
+            <div
+              v-else
+              class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-brand-secondary/15 text-brand-primary font-bold text-xs tracking-wide uppercase"
+            >
+              <Sparkles class="w-4 h-4 text-brand-secondary" aria-hidden="true" />
+              <span>{{ pharmacyBranding.name }}</span>
+            </div>
           </div>
 
           <div class="space-y-1">
@@ -97,7 +106,7 @@ async function handleSubmit() {
               v-model="form.name"
               type="text"
               autocomplete="name"
-              placeholder="Ej: Valentina Pérez"
+              placeholder="Ej.: Valentina Pérez"
               :has-error="Boolean(fieldErrors.name)"
               required
             />
@@ -113,7 +122,7 @@ async function handleSubmit() {
               v-model="form.dni"
               type="text"
               inputmode="numeric"
-              placeholder="Ej: 39123456"
+              placeholder="Ej.: 39123456"
               :has-error="Boolean(fieldErrors.dni)"
               required
             />
@@ -178,11 +187,21 @@ async function handleSubmit() {
             />
           </div>
 
-          <div class="pt-2">
+          <div class="pt-2 space-y-2.5">
             <LoaderButton :loading="isLoading" variant="primary" full-width>
               <UserPlus class="w-4 h-4" aria-hidden="true" />
               <span>Registrarme en el club</span>
             </LoaderButton>
+
+            <p class="text-center text-xs leading-relaxed text-brand-muted">
+              Al registrarte aceptás nuestra
+              <RouterLink
+                :to="{ name: 'privacy' }"
+                class="font-semibold text-brand-primary underline underline-offset-2 hover:text-brand-secondary transition"
+              >
+                Política de privacidad
+              </RouterLink>.
+            </p>
           </div>
         </form>
 
@@ -196,6 +215,31 @@ async function handleSubmit() {
           </RouterLink>
         </p>
       </section>
+
+      <footer class="pt-1 text-center text-xs text-brand-muted space-y-1.5">
+        <p>
+          Impulsado por
+          <strong class="font-bold text-apothika-emerald">APOTHIKA</strong>
+        </p>
+        <nav
+          aria-label="Información legal y contacto"
+          class="flex items-center justify-center gap-2.5"
+        >
+          <RouterLink
+            :to="{ name: 'privacy' }"
+            class="underline-offset-2 hover:text-brand-primary hover:underline transition"
+          >
+            Política de privacidad
+          </RouterLink>
+          <span aria-hidden="true" class="opacity-50">·</span>
+          <RouterLink
+            :to="{ name: 'contact' }"
+            class="underline-offset-2 hover:text-brand-primary hover:underline transition"
+          >
+            Contacto
+          </RouterLink>
+        </nav>
+      </footer>
     </div>
   </main>
 </template>
