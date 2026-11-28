@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/storage/:path*",
+      "destination": "https://apothika-mvp-production.up.railway.app/storage/:path*"
+    },
+    {
       "source": "/manifest.webmanifest",
       "destination": "https://apothika-mvp-production.up.railway.app/api/manifest.webmanifest"
     },
