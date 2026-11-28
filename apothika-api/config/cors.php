@@ -1,16 +1,20 @@
 <?php
 
+$frontendUrls = array_values(array_filter(array_map(
+    static fn (string $url): string => rtrim(trim($url), '/'),
+    explode(',', (string) env('FRONTEND_URL', ''))
+)));
+
 return [
     'paths' => ['api/*', 'sanctum/csrf-cookie', 'storage/*'],
 
     'allowed_methods' => ['*'],
 
-    // Orígenes permitidos para nuestra PWA en desarrollo local (Vite usa 5173 por defecto)
-'allowed_origins' => [
-    'http://localhost:5173',
-    'http://127.0.0.1:5173',
-    'http://192.168.0.51:5173',
-],
+    'allowed_origins' => array_values(array_unique(array_merge([
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://192.168.0.51:5173',
+    ], $frontendUrls))),
 
     'allowed_origins_patterns' => [],
 
