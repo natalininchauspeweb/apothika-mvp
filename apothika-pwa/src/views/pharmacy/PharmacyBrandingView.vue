@@ -188,7 +188,7 @@ async function handleSave() {
       type: 'success',
       message:
         result.message ||
-        'Identidad de marca blanca guardada. Ya se refleja en la app de tus pacientes.',
+        'Identidad de marca blanca guardada. Ya se refleja en la app de tus clientes.',
     });
   } catch (error) {
     fieldErrors.value = error.errors || {};
@@ -222,11 +222,16 @@ onUnmounted(() => {
         Identidad y Marca Blanca
       </h1>
       <p class="text-sm text-brand-muted">
-        Personalizá los colores, el logo, la tipografía accesible y la tasa de puntos OTC que ven tus pacientes. Tu panel operativo mantiene siempre la estética limpia de APOTHIKA.
+        Personalizá los colores, el logo, la tipografía accesible y la tasa de puntos OTC que ven tus clientes. Tu panel operativo mantiene siempre la estética limpia de APOTHIKA.
       </p>
     </section>
 
-    <div v-if="isLoading" class="card-duo p-10 flex flex-col items-center gap-3 text-sm text-brand-muted">
+    <div
+      v-if="isLoading"
+      role="status"
+      aria-live="polite"
+      class="card-duo p-10 flex flex-col items-center gap-3 text-sm text-brand-muted"
+    >
       <BaseLoader color="#165A4B" size="md" />
       <p>Cargando identidad de tu farmacia...</p>
     </div>
@@ -253,7 +258,7 @@ onUnmounted(() => {
           <!-- Datos generales y tasa de puntos -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="sm:col-span-2">
-              <BaseLabel for="branding-name">Nombre visible para pacientes</BaseLabel>
+              <BaseLabel for="branding-name">Nombre visible para clientes</BaseLabel>
               <BaseInput
                 id="branding-name"
                 v-model="form.name"
@@ -510,12 +515,15 @@ onUnmounted(() => {
         <div class="flex items-center gap-2">
           <Smartphone class="w-5 h-5 text-apothika-emerald" aria-hidden="true" />
           <h2 id="branding-preview-heading" class="text-base font-extrabold text-apothika-charcoal">
-            Vista previa móvil del paciente
+            Vista previa móvil del cliente
           </h2>
         </div>
 
         <!-- Marco simulado de celular -->
-        <div class="rounded-[2rem] border-8 border-apothika-charcoal bg-white shadow-md overflow-hidden">
+        <div
+          aria-hidden="true"
+          class="rounded-[2rem] border-8 border-apothika-charcoal bg-white shadow-md overflow-hidden"
+        >
           <div
             class="min-h-[430px] flex flex-col transition-colors duration-200"
             :style="{
@@ -556,7 +564,7 @@ onUnmounted(() => {
               </span>
             </div>
 
-            <!-- Contenido simulado del paciente -->
+            <!-- Contenido simulado del cliente -->
             <div class="p-4 space-y-3.5 flex-1">
               <div class="bg-white rounded-2xl border-2 border-gray-200 border-b-4 p-4 space-y-3">
                 <div>
@@ -620,7 +628,7 @@ onUnmounted(() => {
         </div>
 
         <p class="text-xs text-brand-muted leading-relaxed">
-          Al guardar, cualquier paciente que recargue la app o inicie sesión verá automáticamente esta identidad visual.
+          Al guardar, cualquier cliente que recargue la app o inicie sesión verá automáticamente esta identidad visual.
         </p>
       </aside>
     </div>

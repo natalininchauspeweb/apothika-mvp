@@ -52,25 +52,25 @@ async function copyEmail(email) {
   <main class="min-h-screen bg-slate-50 px-4 py-8 text-slate-800 sm:px-6">
     <div class="mx-auto max-w-2xl">
       <!-- Barra superior -->
-      <div class="mb-6 flex items-center justify-between">
+      <nav aria-label="Navegación de página" class="mb-6 flex items-center justify-between">
         <button
           type="button"
           @click="goBack"
-          class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-100"
+          class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-100 cursor-pointer"
         >
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
-          Volver
+          <span>Volver</span>
         </button>
 
         <RouterLink
-          to="/privacidad"
+          :to="{ name: 'privacy' }"
           class="text-sm font-semibold text-teal-800 underline-offset-4 hover:underline"
         >
           Política de privacidad
         </RouterLink>
-      </div>
+      </nav>
 
       <!-- Encabezado -->
       <section class="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">
@@ -119,6 +119,7 @@ async function copyEmail(email) {
             <div class="mt-4 flex flex-wrap gap-2">
               <a
                 :href="`mailto:${creator.email}`"
+                :aria-label="`Escribir correo a ${creator.name}`"
                 class="inline-flex flex-1 items-center justify-center rounded-xl bg-teal-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
               >
                 Escribir correo
@@ -127,6 +128,7 @@ async function copyEmail(email) {
                 :href="creator.linkedin"
                 target="_blank"
                 rel="noopener noreferrer"
+                :aria-label="`Perfil de LinkedIn de ${creator.name} (se abre en una nueva pestaña)`"
                 class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
               >
                 LinkedIn
@@ -136,7 +138,7 @@ async function copyEmail(email) {
         </div>
 
         <!-- Canal general / farmacias y derechos de datos -->
-        <div class="mt-6 rounded-2xl border border-teal-100 bg-teal-50/60 p-5">
+        <section class="mt-6 rounded-2xl border border-teal-100 bg-teal-50/60 p-5">
           <h2 class="text-sm font-bold text-teal-950">
             ¿Querés sumar tu farmacia o realizar una consulta sobre tus datos?
           </h2>
@@ -155,12 +157,15 @@ async function copyEmail(email) {
             <button
               type="button"
               @click="copyEmail(projectEmail)"
-              class="inline-flex items-center rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-xs font-semibold text-teal-900 transition hover:bg-teal-100/60"
+              class="inline-flex items-center rounded-xl border border-teal-200 bg-white px-3.5 py-2 text-xs font-semibold text-teal-900 transition hover:bg-teal-100/60 cursor-pointer"
             >
               {{ copiedEmail === projectEmail ? 'Correo copiado' : 'Copiar correo' }}
             </button>
           </div>
-        </div>
+          <p v-if="copiedEmail === projectEmail" role="status" aria-live="polite" class="sr-only">
+            Correo copiado al portapapeles.
+          </p>
+        </section>
       </section>
     </div>
   </main>

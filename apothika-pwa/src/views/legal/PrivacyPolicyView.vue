@@ -15,17 +15,17 @@ function goBack() {
 <template>
   <main class="min-h-screen bg-slate-50 px-4 py-8 text-slate-800 sm:px-6">
     <div class="mx-auto max-w-2xl">
-      <!-- Barra superior -->
-      <div class="mb-6 flex items-center justify-between">
+<!-- Barra superior -->
+      <nav aria-label="Navegación de página" class="mb-6 flex items-center justify-between">
         <button
           type="button"
           @click="goBack"
           class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-100 cursor-pointer"
         >
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
-          Volver
+          <span>Volver</span>
         </button>
 
         <RouterLink
@@ -34,7 +34,7 @@ function goBack() {
         >
           Contacto
         </RouterLink>
-      </div>
+      </nav>
 
       <!-- Tarjeta principal -->
       <article class="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8">

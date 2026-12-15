@@ -63,7 +63,7 @@ class PharmacyPointsController extends Controller
     }
 
     /**
-     * Identifica a un paciente en mostrador por código QR escaneado, DNI o email.
+     * Identifica a un cliente en mostrador por código QR escaneado, DNI o email.
      * Ejemplo: GET /api/pharmacy/patients/lookup?q=38456123
      */
     public function lookupPatient(Request $request): JsonResponse
@@ -72,7 +72,7 @@ class PharmacyPointsController extends Controller
 
         if ($query === '') {
             return response()->json([
-                'message' => 'Ingresá o escaneá un código QR, DNI o email para buscar al paciente.',
+                'message' => 'Ingresá o escaneá un código QR, DNI o email para buscar al cliente.',
             ], 422);
         }
 
@@ -81,7 +81,7 @@ class PharmacyPointsController extends Controller
 
         if (!$patient) {
             return response()->json([
-                'message' => 'No encontramos ningún paciente registrado con ese QR, DNI o correo.',
+                'message' => 'No encontramos ningún cliente registrado con ese QR, DNI o correo.',
             ], 404);
         }
 
@@ -101,7 +101,7 @@ class PharmacyPointsController extends Controller
     }
 
     /**
-     * Acredita puntos a un paciente por compra de productos de venta libre (OTC) en mostrador.
+     * Acredita puntos a un cliente por compra de productos de venta libre (OTC) en mostrador.
      * Permite enviar el monto en ARS (cálculo automático) o una cantidad manual de puntos.
      */
     public function awardPurchasePoints(Request $request): JsonResponse
@@ -113,7 +113,7 @@ class PharmacyPointsController extends Controller
             'otc_confirmed' => ['required', 'accepted'],
             'notes' => ['nullable', 'string', 'max:120'],
         ], [
-            'identifier.required' => 'Debés escanear el QR o indicar el DNI/email del paciente.',
+            'identifier.required' => 'Debés escanear el QR o indicar el DNI/email del cliente.',
             'amount_ars.required_without' => 'Ingresá el monto de la compra de venta libre en pesos (ARS) o los puntos a acreditar.',
             'amount_ars.integer' => 'El monto en ARS debe ser un número entero sin centavos.',
             'amount_ars.min' => 'El monto mínimo para sumar puntos es de $:min ARS.',
@@ -128,7 +128,7 @@ class PharmacyPointsController extends Controller
 
         if (!$patient) {
             return response()->json([
-                'message' => 'No se encontró un paciente válido para el identificador ingresado.',
+                'message' => 'No se encontró un cliente válido para el identificador ingresado.',
             ], 404);
         }
 
@@ -157,6 +157,7 @@ class PharmacyPointsController extends Controller
             'patient' => [
                 'id' => $result['patient']->id,
                 'name' => $result['patient']->name,
+                'email' => $result['patient']->email,
                 'dni' => $result['patient']->dni,
                 'qr_code' => $result['patient']->qr_code,
                 'points_balance' => $result['patient']->points_balance,

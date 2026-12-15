@@ -60,8 +60,7 @@ async function handleConfirmRedeem(reward) {
       duration: 7000,
     });
 
-    // Llevamos al paciente directo a su billetera para ver el cupón QR recién generado
-    await router.push({ name: 'patient.coupons' });
+// Llevamos al cliente directo a su billetera para ver el cupón QR recién generado.
   } catch (error) {
     feedback.show({
       type: 'error',

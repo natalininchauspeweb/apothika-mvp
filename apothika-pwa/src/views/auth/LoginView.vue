@@ -142,7 +142,7 @@ function fillDemoCredentials(email, password) {
         </p>
       </section>
 
-      <!-- Accesos rápidos para pruebas del MVP (Paciente B2C y Farmacia B2B) -->
+      <!-- Accesos rápidos para pruebas del MVP (Cliente B2C y Farmacia B2B) -->
       <section class="rounded-2xl border-2 border-dashed border-gray-300 bg-white/75 p-4 space-y-3">
         <h2 class="text-xs font-bold uppercase tracking-wider text-brand-muted text-center">
           Accesos rápidos de demostración
@@ -155,7 +155,7 @@ function fillDemoCredentials(email, password) {
             @click="fillDemoCredentials('paciente@dalton.com.ar', 'paciente123')"
           >
             <User class="w-4 h-4 text-brand-secondary" aria-hidden="true" />
-            <span>Paciente (Camila)</span>
+            <span>Cliente (Camila)</span>
           </button>
 
           <button

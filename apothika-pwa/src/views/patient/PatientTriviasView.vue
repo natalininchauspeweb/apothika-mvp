@@ -21,7 +21,7 @@ const feedback = inject(globalFeedbackKey);
 const trivias = ref([]);
 const isLoading = ref(true);
 
-// Estado de la trivia que el paciente está respondiendo actualmente
+// Estado de la trivia que el cliente está respondiendo actualmente
 const activeTriviaId = ref(null);
 const selectedOption = ref(null);
 const isSubmitting = ref(false);
@@ -80,7 +80,7 @@ async function handleAnswer() {
       ...result,
     };
 
-    // Actualizamos el estado local de esa trivia y el saldo global del paciente
+    // Actualizamos el estado local de esa trivia y el saldo global del cliente
     trivias.value = trivias.value.map((item) =>
       item.id === activeTrivia.value.id
         ? {
@@ -161,7 +161,12 @@ onMounted(() => {
     </section>
 
     <!-- Estado de carga -->
-    <div v-if="isLoading" class="card-duo p-10 flex flex-col items-center gap-3 text-sm text-brand-muted">
+    <div
+      v-if="isLoading"
+      role="status"
+      aria-live="polite"
+      class="card-duo p-10 flex flex-col items-center gap-3 text-sm text-brand-muted"
+    >
       <BaseLoader color="#28A2A5" size="md" />
       <p>Preparando tus desafíos de salud...</p>
     </div>

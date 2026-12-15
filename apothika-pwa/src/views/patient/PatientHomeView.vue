@@ -291,7 +291,7 @@ onMounted(() => {
         <QrCodeCard
           v-if="loggedUser.qr_code"
           :value="loggedUser.qr_code"
-          label="Pase digital de paciente"
+          label="Pase digital de cliente"
           :size="180"
         />
 
@@ -364,7 +364,12 @@ onMounted(() => {
       </div>
 
       <!-- Estado de carga -->
-      <div v-if="isLoading" class="py-10 flex flex-col items-center justify-center gap-3 text-sm text-brand-muted">
+      <div
+        v-if="isLoading"
+        role="status"
+        aria-live="polite"
+        class="py-10 flex flex-col items-center justify-center gap-3 text-sm text-brand-muted"
+      >
         <BaseLoader color="#28A2A5" size="md" />
         <p>Cargando tus movimientos...</p>
       </div>

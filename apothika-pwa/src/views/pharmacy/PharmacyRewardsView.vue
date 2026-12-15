@@ -258,7 +258,7 @@ onUnmounted(() => {
           Beneficios y premios
         </h1>
         <p class="text-sm text-brand-muted">
-          Administrá los descuentos y servicios que tus pacientes pueden canjear con sus puntos.
+          Administrá los descuentos y servicios que tus clientes pueden canjear con sus puntos.
         </p>
       </div>
 
@@ -412,7 +412,7 @@ onUnmounted(() => {
             class="w-4 h-4 accent-apothika-emerald rounded cursor-pointer"
           />
           <span class="text-sm font-semibold text-apothika-charcoal">
-            Visible y disponible para canje en la app del paciente
+            Visible y disponible para canje en la app del cliente
           </span>
         </label>
 
@@ -435,7 +435,12 @@ onUnmounted(() => {
     </section>
 
     <!-- Listado de beneficios -->
-    <div v-if="isLoading" class="card-duo p-10 flex flex-col items-center gap-3 text-sm text-brand-muted">
+    <div
+      v-if="isLoading"
+      role="status"
+      aria-live="polite"
+      class="card-duo p-10 flex flex-col items-center gap-3 text-sm text-brand-muted"
+    >
       <BaseLoader color="#165A4B" size="md" />
       <p>Cargando beneficios de tu farmacia...</p>
     </div>
@@ -445,7 +450,7 @@ onUnmounted(() => {
         Todavía no publicaste beneficios
       </h2>
       <p class="text-sm text-brand-muted max-w-md mx-auto">
-        Creá tu primer descuento en dermocosmética, perfumería o servicio de gabinete para que tus pacientes empiecen a canjear puntos.
+        Creá tu primer descuento en dermocosmética, perfumería o servicio de gabinete para que tus clientes empiecen a canjear puntos.
       </p>
     </section>
 
@@ -560,7 +565,7 @@ onUnmounted(() => {
 
               <button
                 type="button"
-                aria-label="Eliminar beneficio"
+                :aria-label="`Eliminar ${reward.title}`"
                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border-2 border-transparent hover:border-game-error/30 hover:bg-game-error/10 text-xs font-bold text-game-error transition cursor-pointer"
                 @click="confirmingDeleteId = reward.id"
               >

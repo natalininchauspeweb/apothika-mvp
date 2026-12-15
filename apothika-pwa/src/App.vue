@@ -147,7 +147,7 @@ onMounted(async () => {
             class="w-8 h-8 object-contain shrink-0"
           />
 
-          <!-- Logo dinámico White-Label en vista Paciente (B2C) -->
+          <!-- Logo dinámico White-Label en vista Cliente (B2C) -->
           <span
             v-else-if="pharmacyBranding.logo_url"
             class="h-9 px-1.5 py-1 rounded-xl bg-white inline-flex items-center justify-center shrink-0 shadow-xs"
@@ -175,25 +175,27 @@ onMounted(async () => {
         <!-- Navegación de escritorio (B2C y B2B) -->
         <nav
           aria-label="Navegación principal"
-          class="hidden md:flex items-center gap-1"
+          class="hidden md:block"
         >
-          <RouterLink
-            v-for="item in activeNavItems"
-            :key="item.name"
-            :to="{ name: item.name }"
-            :aria-current="route.name === item.name ? 'page' : undefined"
-            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition"
-            :class="
-              route.name === item.name
-                ? loggedUser.role === 'pharmacy'
-                  ? 'bg-apothika-mint text-apothika-emerald'
-                  : 'bg-brand-secondary text-white'
-                : 'text-white/80 hover:bg-white/10 hover:text-white'
-            "
-          >
-            <component :is="item.icon" class="w-4 h-4" aria-hidden="true" />
-            <span>{{ item.label }}</span>
-          </RouterLink>
+          <ul class="flex items-center gap-1">
+            <li v-for="item in activeNavItems" :key="item.name">
+              <RouterLink
+                :to="{ name: item.name }"
+                :aria-current="route.name === item.name ? 'page' : undefined"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition"
+                :class="
+                  route.name === item.name
+                    ? loggedUser.role === 'pharmacy'
+                      ? 'bg-apothika-mint text-apothika-emerald'
+                      : 'bg-brand-secondary text-white'
+                    : 'text-white/80 hover:bg-white/10 hover:text-white'
+                "
+              >
+                <component :is="item.icon" class="w-4 h-4" aria-hidden="true" />
+                <span>{{ item.label }}</span>
+              </RouterLink>
+            </li>
+          </ul>
         </nav>
 
         <div class="flex items-center gap-3 shrink-0">

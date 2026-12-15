@@ -48,7 +48,8 @@ const routes = [
     },
   },
   {
-    path: '/paciente',
+    path: '/cliente',
+    alias: '/paciente',
     name: 'patient.home',
     component: PatientHomeView,
     meta: {
@@ -59,7 +60,8 @@ const routes = [
     },
   },
   {
-    path: '/paciente/trivias',
+    path: '/cliente/trivias',
+    alias: '/paciente/trivias',
     name: 'patient.trivias',
     component: PatientTriviasView,
     meta: {
@@ -70,7 +72,8 @@ const routes = [
     },
   },
   {
-    path: '/paciente/beneficios',
+    path: '/cliente/beneficios',
+    alias: '/paciente/beneficios',
     name: 'patient.rewards',
     component: PatientRewardsView,
     meta: {
@@ -81,7 +84,8 @@ const routes = [
     },
   },
   {
-    path: '/paciente/cupones',
+    path: '/cliente/cupones',
+    alias: '/paciente/cupones',
     name: 'patient.coupons',
     component: PatientCouponsView,
     meta: {

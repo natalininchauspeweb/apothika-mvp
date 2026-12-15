@@ -132,7 +132,12 @@ onMounted(() => {
     </section>
 
     <!-- Estado de carga inicial -->
-    <div v-if="isLoading" class="card-duo p-10 flex flex-col items-center gap-3 text-sm text-brand-muted">
+    <div
+      v-if="isLoading"
+      role="status"
+      aria-live="polite"
+      class="card-duo p-10 flex flex-col items-center gap-3 text-sm text-brand-muted"
+    >
       <BaseLoader color="#165A4B" size="md" />
       <p>Cargando métricas del mostrador...</p>
     </div>
@@ -149,7 +154,7 @@ onMounted(() => {
             <div class="w-10 h-10 rounded-xl bg-apothika-mint/20 text-apothika-emerald inline-flex items-center justify-center">
               <Users class="w-5 h-5" aria-hidden="true" />
             </div>
-            <p class="text-xs font-semibold text-brand-muted">Pacientes adheridos</p>
+            <h3 class="text-xs font-semibold text-brand-muted">Clientes adheridos</h3>
             <p class="text-2xl sm:text-3xl font-heading font-extrabold text-apothika-charcoal">
               {{ formatNumber(metrics.total_patients) }}
             </p>
@@ -159,7 +164,7 @@ onMounted(() => {
             <div class="w-10 h-10 rounded-xl bg-game-gold/30 text-apothika-charcoal inline-flex items-center justify-center">
               <Coins class="w-5 h-5" aria-hidden="true" />
             </div>
-            <p class="text-xs font-semibold text-brand-muted">Puntos emitidos</p>
+            <h3 class="text-xs font-semibold text-brand-muted">Puntos emitidos</h3>
             <p class="text-2xl sm:text-3xl font-heading font-extrabold text-apothika-charcoal">
               {{ formatNumber(metrics.points_issued) }}
             </p>
@@ -169,7 +174,7 @@ onMounted(() => {
             <div class="w-10 h-10 rounded-xl bg-game-success/15 text-game-success inline-flex items-center justify-center">
               <CheckCircle2 class="w-5 h-5" aria-hidden="true" />
             </div>
-            <p class="text-xs font-semibold text-brand-muted">Cupones validados</p>
+            <h3 class="text-xs font-semibold text-brand-muted">Cupones validados</h3>
             <p class="text-2xl sm:text-3xl font-heading font-extrabold text-apothika-charcoal">
               {{ formatNumber(metrics.coupons_used) }}
             </p>
@@ -179,7 +184,7 @@ onMounted(() => {
             <div class="w-10 h-10 rounded-xl bg-apothika-coral/15 text-apothika-coral inline-flex items-center justify-center">
               <Ticket class="w-5 h-5" aria-hidden="true" />
             </div>
-            <p class="text-xs font-semibold text-brand-muted">Cupones por canjear</p>
+            <h3 class="text-xs font-semibold text-brand-muted">Cupones por canjear</h3>
             <p class="text-2xl sm:text-3xl font-heading font-extrabold text-apothika-charcoal">
               {{ formatNumber(metrics.coupons_available) }}
             </p>
@@ -207,7 +212,7 @@ onMounted(() => {
                   Acreditar puntos OTC
                 </h3>
                 <p class="text-xs text-brand-muted leading-relaxed">
-                  Escaneá el QR del paciente o buscá por DNI para sumar puntos con su multiplicador de nivel.
+                  Escaneá el QR del cliente o buscá por DNI para sumar puntos con su multiplicador de nivel.
                 </p>
               </div>
             </div>
@@ -275,7 +280,7 @@ onMounted(() => {
 
               <div class="min-w-0 space-y-0.5">
                 <p class="text-sm font-bold text-apothika-charcoal leading-snug">
-                  {{ tx.patient?.name || 'Paciente' }}
+                  {{ tx.patient?.name || 'Cliente' }}
                   <span v-if="tx.patient?.dni" class="font-normal text-xs text-brand-muted">
                     · DNI {{ tx.patient.dni }}
                   </span>
