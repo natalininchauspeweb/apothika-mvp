@@ -8,6 +8,7 @@ import {
   Flower2,
   Leaf,
   Lightbulb,
+  Lock,
   Play,
   Snowflake,
   Sparkles,
@@ -58,8 +59,12 @@ const selectedOption = ref(null);
 const isSubmitting = ref(false);
 const lastResult = ref(null);
 
-const completedCount = computed(() => trivias.value.filter((t) => t.completed).length);
-const totalCount = computed(() => trivias.value.length);
+// Progreso honesto: solo cuenta las trivias habilitadas en la fecha actual
+const unlockedTrivias = computed(() => trivias.value.filter((t) => t.is_unlocked));
+const completedCount = computed(
+  () => unlockedTrivias.value.filter((t) => t.completed).length
+);
+const totalCount = computed(() => unlockedTrivias.value.length);
 const progressPercent = computed(() => {
   if (!totalCount.value) return 0;
   return Math.round((completedCount.value / totalCount.value) * 100);
@@ -74,8 +79,8 @@ const seasonCounts = computed(() => {
   return counts;
 });
 
-const selectedSeasonMeta = computed(() =>
-  seasons.value.find((s) => s.key === selectedSeason.value) || null
+const selectedSeasonMeta = computed(
+  () => seasons.value.find((s) => s.key === selectedSeason.value) || null
 );
 
 const filteredTrivias = computed(() => {
@@ -83,11 +88,20 @@ const filteredTrivias = computed(() => {
   return trivias.value.filter((t) => (t.season || 'all_year') === selectedSeason.value);
 });
 
-const pendingTrivias = computed(() => filteredTrivias.value.filter((t) => !t.completed));
-const completedTrivias = computed(() => filteredTrivias.value.filter((t) => t.completed));
+const pendingTrivias = computed(() =>
+  filteredTrivias.value.filter((t) => t.is_unlocked && !t.completed)
+);
+const lockedTrivias = computed(() =>
+  filteredTrivias.value.filter((t) => !t.is_unlocked && !t.completed)
+);
+const completedTrivias = computed(() =>
+  filteredTrivias.value.filter((t) => t.completed)
+);
 
-const activeTrivia = computed(() =>
-  filteredTrivias.value.find((t) => t.id === activeTriviaId.value) || null
+const activeTrivia = computed(
+  () =>
+    filteredTrivias.value.find((t) => t.id === activeTriviaId.value && t.is_unlocked) ||
+    null
 );
 
 function getSeasonIcon(seasonKey) {
@@ -106,8 +120,8 @@ async function loadTrivias() {
     seasons.value = data.seasons || [];
     currentSeason.value = data.current_season || 'summer';
 
-    // Abrimos automáticamente la primera trivia pendiente para reducir fricción
-    const firstPending = trivias.value.find((t) => !t.completed);
+    // Abrimos automáticamente la primera trivia habilitada y pendiente
+    const firstPending = trivias.value.find((t) => t.is_unlocked && !t.completed);
     activeTriviaId.value = firstPending ? firstPending.id : null;
   } catch (error) {
     feedback.show({
@@ -130,6 +144,9 @@ function handleSeasonChange(seasonKey) {
 }
 
 function selectTrivia(triviaId) {
+  const target = trivias.value.find((t) => t.id === triviaId);
+  if (!target || !target.is_unlocked) return;
+
   activeTriviaId.value = triviaId;
   selectedOption.value = null;
   lastResult.value = null;
@@ -205,7 +222,7 @@ onMounted(() => {
         </div>
 
         <div class="px-4 py-2 rounded-2xl bg-brand-surface text-brand-primary font-extrabold text-sm">
-          {{ completedCount }} / {{ totalCount }} completadas
+          {{ completedCount }} / {{ totalCount }} activas completadas
         </div>
       </div>
 
@@ -215,7 +232,7 @@ onMounted(() => {
           :aria-valuenow="progressPercent"
           aria-valuemin="0"
           aria-valuemax="100"
-          aria-label="Progreso de trivias completadas"
+          aria-label="Progreso de trivias habilitadas completadas"
           class="h-3.5 w-full rounded-full bg-gray-200 overflow-hidden"
         >
           <div
@@ -224,7 +241,7 @@ onMounted(() => {
           />
         </div>
         <p class="text-xs text-brand-muted">
-          Cada pregunta acertada suma puntos directos a tu cuenta (una vez por trivia). Explorá también los desafíos especiales de cada estación.
+          Podés responder las trivias de la temporada actual y las permanentes. Las de próximas estaciones se desbloquean automáticamente cuando llega su fecha.
         </p>
       </div>
 
@@ -259,15 +276,25 @@ onMounted(() => {
             :class="
               selectedSeason === season.key
                 ? 'bg-brand-primary border-brand-primary text-white'
-                : 'bg-white border-gray-200 text-brand-muted hover:border-brand-secondary hover:text-brand-primary'
+                : season.is_unlocked
+                  ? 'bg-white border-gray-200 text-brand-muted hover:border-brand-secondary hover:text-brand-primary'
+                  : 'bg-gray-50 border-gray-200 text-brand-muted/80 hover:border-gray-300'
             "
             @click="handleSeasonChange(season.key)"
           >
             <component :is="getSeasonIcon(season.key)" class="w-3.5 h-3.5" aria-hidden="true" />
             <span>{{ season.label }}</span>
-            <span v-if="season.is_current" class="text-[10px] uppercase px-1.5 py-0.2 rounded-full bg-game-gold/80 text-brand-primary font-extrabold">
+            <span
+              v-if="season.is_current"
+              class="text-[10px] uppercase px-1.5 py-0.5 rounded-full bg-game-gold/80 text-brand-primary font-extrabold"
+            >
               Hoy
             </span>
+            <Lock
+              v-else-if="!season.is_unlocked"
+              class="w-3 h-3 opacity-75"
+              aria-hidden="true"
+            />
             <span class="opacity-80">({{ seasonCounts[season.key] || 0 }})</span>
           </button>
         </div>
@@ -278,6 +305,9 @@ onMounted(() => {
         >
           <strong class="text-brand-primary">{{ selectedSeasonMeta.label }} ({{ selectedSeasonMeta.months }}):</strong>
           {{ selectedSeasonMeta.tagline }}.
+          <span v-if="!selectedSeasonMeta.is_unlocked" class="font-semibold text-brand-primary">
+            Se habilita al comenzar esta temporada.
+          </span>
         </p>
       </div>
     </section>
@@ -294,7 +324,7 @@ onMounted(() => {
     </div>
 
     <template v-else>
-      <!-- Tarjeta interactiva de Trivia activa -->
+      <!-- Tarjeta interactiva de Trivia activa (solo habilitadas hoy) -->
       <section v-if="activeTrivia" class="card-duo p-6 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
@@ -411,7 +441,32 @@ onMounted(() => {
         </div>
       </section>
 
-      <!-- Estado de todas las trivias completadas (en la vista o temporada seleccionada) -->
+      <!-- Estado: el cliente está explorando una temporada futura (bloqueada) -->
+      <section
+        v-else-if="selectedSeasonMeta && !selectedSeasonMeta.is_unlocked"
+        class="card-duo p-8 text-center space-y-3 bg-brand-surface/50"
+      >
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-white border-2 border-gray-200 text-brand-primary inline-flex items-center justify-center">
+          <Lock class="w-7 h-7" aria-hidden="true" />
+        </div>
+        <h2 class="text-xl font-extrabold text-brand-primary">
+          Temporada {{ selectedSeasonMeta.label }} · Próximamente ({{ selectedSeasonMeta.months }})
+        </h2>
+        <p class="text-sm text-brand-muted max-w-md mx-auto">
+          Estas trivias de <strong>{{ selectedSeasonMeta.tagline.toLowerCase() }}</strong> se desbloquearán automáticamente cuando inicie la temporada para acompañarte en el momento justo del año.
+        </p>
+        <div class="pt-1">
+          <button
+            type="button"
+            class="btn-duo inline-flex items-center gap-2 bg-brand-secondary text-white font-bold text-xs px-4 py-2 rounded-xl cursor-pointer"
+            @click="handleSeasonChange(currentSeason)"
+          >
+            Ir a las trivias activas de hoy
+          </button>
+        </div>
+      </section>
+
+      <!-- Estado de todas las trivias habilitadas completadas -->
       <section v-else class="card-duo p-8 text-center space-y-3">
         <div class="w-14 h-14 mx-auto rounded-2xl bg-game-gold/30 text-brand-primary inline-flex items-center justify-center">
           <Award class="w-8 h-8" aria-hidden="true" />
@@ -419,7 +474,7 @@ onMounted(() => {
         <h2 class="text-xl font-extrabold text-brand-primary">
           {{
             selectedSeason === 'all'
-              ? '¡Completaste todas las trivias disponibles!'
+              ? '¡Completaste todas las trivias activas!'
               : `¡Completaste todas las trivias de ${selectedSeasonMeta?.label || 'esta temporada'}!`
           }}
         </h2>
@@ -427,7 +482,7 @@ onMounted(() => {
           {{
             selectedSeason === 'all'
               ? 'Excelente trabajo cuidando tu salud preventiva. Podés repasar las explicaciones abajo o canjear tus puntos en el catálogo.'
-              : 'Podés repasar tus respuestas abajo o explorar trivias de otras estaciones del año.'
+              : 'Podés repasar tus respuestas abajo o seguir jugando con las demás trivias habilitadas.'
           }}
         </p>
         <div v-if="selectedSeason !== 'all'" class="pt-1">
@@ -441,10 +496,10 @@ onMounted(() => {
         </div>
       </section>
 
-      <!-- Lista de otras trivias pendientes -->
+      <!-- Lista de otras trivias pendientes (habilitadas hoy) -->
       <section v-if="pendingTrivias.length > 1" class="space-y-3">
         <h2 class="text-base font-extrabold text-brand-primary">
-          Más desafíos disponibles ({{ pendingTrivias.length }})
+          Más desafíos disponibles hoy ({{ pendingTrivias.length }})
         </h2>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -488,6 +543,51 @@ onMounted(() => {
               <Play class="w-3.5 h-3.5" aria-hidden="true" />
               <span>{{ trivia.id === activeTriviaId ? 'Jugando ahora' : 'Responder esta' }}</span>
             </button>
+          </article>
+        </div>
+      </section>
+
+      <!-- Vista previa de próximas temporadas (bloqueadas hasta su fecha) -->
+      <section v-if="lockedTrivias.length > 0" class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-extrabold text-brand-primary inline-flex items-center gap-2">
+            <Lock class="w-4 h-4 text-brand-muted" aria-hidden="true" />
+            <span>Próximos desafíos de temporada ({{ lockedTrivias.length }})</span>
+          </h2>
+          <span class="text-xs text-brand-muted">Se habilitan según el calendario estacional</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <article
+            v-for="trivia in lockedTrivias"
+            :key="trivia.id"
+            class="card-duo p-4 flex flex-col justify-between gap-3 bg-gray-50/90 opacity-85"
+          >
+            <div class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span class="font-bold text-brand-muted">{{ trivia.category }}</span>
+                <span class="font-extrabold text-brand-muted">+{{ trivia.points_reward }} pts</span>
+              </div>
+
+              <div>
+                <span
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-bold"
+                  :class="getSeasonBadgeClass(trivia.season)"
+                >
+                  <component :is="getSeasonIcon(trivia.season)" class="w-3 h-3" aria-hidden="true" />
+                  <span>{{ trivia.season_label }} · {{ trivia.season_months }}</span>
+                </span>
+              </div>
+
+              <h3 class="text-sm font-bold text-brand-primary/85 leading-snug">
+                {{ trivia.question }}
+              </h3>
+            </div>
+
+            <div class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border-2 border-dashed border-gray-300 bg-white/70 text-brand-muted">
+              <Lock class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Disponible en {{ trivia.season_label }} ({{ trivia.season_months }})</span>
+            </div>
           </article>
         </div>
       </section>

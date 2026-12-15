@@ -89,6 +89,24 @@ class Trivia extends Model
     }
 
     /**
+     * Indica si una temporada está habilitada para responder en la fecha actual.
+     */
+    public static function isSeasonAvailable(?string $season): bool
+    {
+        $key = array_key_exists((string) $season, self::SEASONS) ? (string) $season : 'all_year';
+
+        return $key === 'all_year' || $key === self::currentSeason();
+    }
+
+    /**
+     * Indica si esta instancia de trivia puede responderse hoy.
+     */
+    public function isAvailableNow(): bool
+    {
+        return self::isSeasonAvailable($this->season);
+    }
+
+    /**
      * Devuelve los metadatos legibles de una temporada.
      */
     public static function seasonMeta(?string $season): array

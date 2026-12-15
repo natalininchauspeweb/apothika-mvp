@@ -16,7 +16,7 @@ class TriviaController extends Controller
     ) {}
 
     /**
-     * [B2C] Lista las trivias activas con clasificación estacional e indica cuáles completó el cliente.
+     * [B2C] Lista las trivias activas con clasificación estacional y estado de habilitación.
      * La respuesta correcta permanece oculta ($hidden en el modelo) hasta que responda.
      */
     public function index(Request $request): JsonResponse
@@ -35,14 +35,18 @@ class TriviaController extends Controller
             $query->where('season', $requestedSeason);
         }
 
-        // Priorizamos la temporada vigente primero, manteniendo orden estable por id
+        // Ordenamos: 1° temporada actual, 2° todo el año, 3° próximas temporadas (bloqueadas)
         $trivias = $query
-            ->orderByRaw('CASE WHEN season = ? THEN 0 ELSE 1 END', [$currentSeason])
+            ->orderByRaw(
+                "CASE WHEN season = ? THEN 0 WHEN season = 'all_year' THEN 1 ELSE 2 END",
+                [$currentSeason]
+            )
             ->orderBy('id')
             ->get()
             ->map(function (Trivia $trivia) use ($completedMap, $currentSeason) {
                 $record = $completedMap->get($trivia->id);
                 $seasonMeta = Trivia::seasonMeta($trivia->season);
+                $isUnlocked = Trivia::isSeasonAvailable($trivia->season);
 
                 return [
                     'id' => $trivia->id,
@@ -51,8 +55,10 @@ class TriviaController extends Controller
                     'season_label' => $seasonMeta['label'],
                     'season_months' => $seasonMeta['months'],
                     'is_current_season' => $seasonMeta['key'] === $currentSeason,
+                    'is_unlocked' => $isUnlocked,
                     'question' => $trivia->question,
-                    'options' => $trivia->options,
+                    // Solo enviamos opciones si está habilitada o ya fue completada
+                    'options' => ($isUnlocked || $record !== null) ? $trivia->options : [],
                     'points_reward' => $trivia->points_reward,
                     'completed' => $record !== null,
                     'answered_correctly' => $record ? (bool) $record->pivot->answered_correctly : null,
@@ -67,20 +73,23 @@ class TriviaController extends Controller
                 'months' => $meta['months'],
                 'tagline' => $meta['tagline'],
                 'is_current' => $key === $currentSeason,
+                'is_unlocked' => Trivia::isSeasonAvailable($key),
             ])
             ->values();
+
+        $unlockedTrivias = $trivias->where('is_unlocked', true);
 
         return response()->json([
             'current_season' => $currentSeason,
             'seasons' => $seasons,
             'trivias' => $trivias,
-            'completed_count' => $trivias->where('completed', true)->count(),
-            'total_count' => $trivias->count(),
+            'completed_count' => $unlockedTrivias->where('completed', true)->count(),
+            'total_count' => $unlockedTrivias->count(),
         ], 200);
     }
 
     /**
-     * [B2C] Valida la respuesta en el servidor, evita duplicados y acredita puntos al acertar.
+     * [B2C] Valida temporada vigente y respuesta en el servidor, evita duplicados y acredita puntos.
      */
     public function answer(Request $request, Trivia $trivia): JsonResponse
     {
@@ -88,6 +97,15 @@ class TriviaController extends Controller
 
         if (!$trivia->is_active) {
             return response()->json(['message' => 'Esta trivia no está disponible.'], 404);
+        }
+
+        // Validación de seguridad en servidor: no permite responder trivias fuera de temporada
+        if (!$trivia->isAvailableNow()) {
+            $seasonMeta = Trivia::seasonMeta($trivia->season);
+
+            return response()->json([
+                'message' => "Esta trivia corresponde a la temporada {$seasonMeta['label']} ({$seasonMeta['months']}) y todavía no está habilitada para responder.",
+            ], 422);
         }
 
         $maxIndex = count($trivia->options) - 1;
