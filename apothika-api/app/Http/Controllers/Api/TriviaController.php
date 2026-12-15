@@ -16,26 +16,41 @@ class TriviaController extends Controller
     ) {}
 
     /**
-     * [B2C] Lista las trivias activas indicando cuáles ya completó el paciente.
+     * [B2C] Lista las trivias activas con clasificación estacional e indica cuáles completó el cliente.
      * La respuesta correcta permanece oculta ($hidden en el modelo) hasta que responda.
      */
     public function index(Request $request): JsonResponse
     {
-        $patient = $request->user();
+        $client = $request->user();
+        $currentSeason = Trivia::currentSeason();
+        $requestedSeason = $request->query('season');
 
-        $completedMap = $patient->completedTrivias()
+        $completedMap = $client->completedTrivias()
             ->get()
             ->keyBy('id');
 
-        $trivias = Trivia::where('is_active', true)
+        $query = Trivia::where('is_active', true);
+
+        if (is_string($requestedSeason) && array_key_exists($requestedSeason, Trivia::SEASONS)) {
+            $query->where('season', $requestedSeason);
+        }
+
+        // Priorizamos la temporada vigente primero, manteniendo orden estable por id
+        $trivias = $query
+            ->orderByRaw('CASE WHEN season = ? THEN 0 ELSE 1 END', [$currentSeason])
             ->orderBy('id')
             ->get()
-            ->map(function (Trivia $trivia) use ($completedMap) {
+            ->map(function (Trivia $trivia) use ($completedMap, $currentSeason) {
                 $record = $completedMap->get($trivia->id);
+                $seasonMeta = Trivia::seasonMeta($trivia->season);
 
                 return [
                     'id' => $trivia->id,
                     'category' => $trivia->category,
+                    'season' => $seasonMeta['key'],
+                    'season_label' => $seasonMeta['label'],
+                    'season_months' => $seasonMeta['months'],
+                    'is_current_season' => $seasonMeta['key'] === $currentSeason,
                     'question' => $trivia->question,
                     'options' => $trivia->options,
                     'points_reward' => $trivia->points_reward,
@@ -45,9 +60,21 @@ class TriviaController extends Controller
                 ];
             });
 
+        $seasons = collect(Trivia::SEASONS)
+            ->map(fn (array $meta, string $key) => [
+                'key' => $key,
+                'label' => $meta['label'],
+                'months' => $meta['months'],
+                'tagline' => $meta['tagline'],
+                'is_current' => $key === $currentSeason,
+            ])
+            ->values();
+
         return response()->json([
+            'current_season' => $currentSeason,
+            'seasons' => $seasons,
             'trivias' => $trivias,
-            'completed_count' => $completedMap->count(),
+            'completed_count' => $trivias->where('completed', true)->count(),
             'total_count' => $trivias->count(),
         ], 200);
     }
@@ -57,7 +84,7 @@ class TriviaController extends Controller
      */
     public function answer(Request $request, Trivia $trivia): JsonResponse
     {
-        $patient = $request->user()->load('pharmacy');
+        $client = $request->user()->load('pharmacy');
 
         if (!$trivia->is_active) {
             return response()->json(['message' => 'Esta trivia no está disponible.'], 404);
@@ -70,8 +97,8 @@ class TriviaController extends Controller
             'selected_option_index.required' => 'Seleccioná una opción antes de responder.',
         ]);
 
-        // Verificamos en la tabla pivot si el paciente ya respondió esta trivia
-        $alreadyCompleted = $patient->completedTrivias()
+        // Verificamos en la tabla pivot si el cliente ya respondió esta trivia
+        $alreadyCompleted = $client->completedTrivias()
             ->where('trivia_id', $trivia->id)
             ->exists();
 
@@ -84,9 +111,9 @@ class TriviaController extends Controller
         $isCorrect = (int) $validated['selected_option_index'] === $trivia->correct_option_index;
         $pointsAwarded = 0;
 
-        $newBalance = DB::transaction(function () use ($patient, $trivia, $isCorrect, &$pointsAwarded) {
+        $newBalance = DB::transaction(function () use ($client, $trivia, $isCorrect, &$pointsAwarded) {
             // Registramos la participación en la tabla pivot trivia_user
-            $patient->completedTrivias()->attach($trivia->id, [
+            $client->completedTrivias()->attach($trivia->id, [
                 'answered_correctly' => $isCorrect,
                 'completed_at' => now(),
             ]);
@@ -94,8 +121,8 @@ class TriviaController extends Controller
             if ($isCorrect) {
                 $pointsAwarded = $trivia->points_reward;
                 $movement = $this->pointsService->creditTriviaReward(
-                    pharmacy: $patient->pharmacy,
-                    patient: $patient,
+                    pharmacy: $client->pharmacy,
+                    patient: $client,
                     points: $pointsAwarded,
                     triviaId: $trivia->id,
                     category: $trivia->category
@@ -104,7 +131,7 @@ class TriviaController extends Controller
                 return $movement['patient']->points_balance;
             }
 
-            return $patient->points_balance;
+            return $client->points_balance;
         });
 
         return response()->json([
