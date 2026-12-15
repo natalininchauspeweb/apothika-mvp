@@ -16,8 +16,9 @@ class User extends Authenticatable
 
     /**
      * Solo atributos seguros para asignación masiva.
-     * 'role', 'points_balance' y 'qr_code' se asignan explícitamente en el backend
-     * para evitar escalada de privilegios o manipulación de saldo.
+     * 'role', 'points_balance', 'qr_code' y los campos de auditoría legal
+     * ('profile_updated_by', 'profile_updated_at', 'profile_update_reason')
+     * se asignan explícitamente en el backend.
      */
     protected $fillable = [
         'pharmacy_id',
@@ -25,6 +26,7 @@ class User extends Authenticatable
         'email',
         'password',
         'dni',
+        'phone',
     ];
 
     protected $hidden = [
@@ -36,6 +38,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'profile_updated_at' => 'datetime',
             'password' => 'hashed',
             'points_balance' => 'integer',
         ];
@@ -44,6 +47,11 @@ class User extends Authenticatable
     public function pharmacy(): BelongsTo
     {
         return $this->belongsTo(Pharmacy::class);
+    }
+
+    public function profileUpdatedBy(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'profile_updated_by');
     }
 
     public function transactions(): HasMany
@@ -57,7 +65,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Relación N:M con trivias completadas por el paciente.
+     * Relación N:M con trivias completadas por el cliente.
      */
     public function completedTrivias(): BelongsToMany
     {

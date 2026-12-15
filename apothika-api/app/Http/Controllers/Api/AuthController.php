@@ -14,7 +14,7 @@ use Illuminate\Validation\Rules\Password;
 class AuthController extends Controller
 {
     /**
-     * Registro público de nuevos pacientes (B2C).
+     * Registro público de nuevos clientes (B2C).
      * Asigna rol 'patient', saldo 0 y genera su código QR identificador único.
      */
     public function register(Request $request): JsonResponse
@@ -41,7 +41,7 @@ class AuthController extends Controller
             'password.confirmed' => 'Las contraseñas no coinciden.',
         ]);
 
-        // Asociamos al paciente con la farmacia del slug (por defecto Farmacia Dalton en el MVP)
+        // Asociamos al cliente con la farmacia del slug (por defecto Farmacia Dalton en el MVP)
         $pharmacySlug = $validated['pharmacy_slug'] ?? 'farmacia-dalton';
         $pharmacy = Pharmacy::where('slug', $pharmacySlug)->firstOrFail();
 
@@ -59,8 +59,8 @@ class AuthController extends Controller
         $user->qr_code = $this->buildPatientQrCode($pharmacy, $validated['dni']);
         $user->save();
 
-        // Cargamos la relación pharmacy (eager loading) para enviar el tema visual al frontend
-        $user->load('pharmacy');
+        // Eager loading de farmacia y auditoría de perfil para mantener estructura uniforme
+        $user->load(['pharmacy', 'profileUpdatedBy:id,name,role']);
 
         $token = $user->createToken('apothika-pwa')->plainTextToken;
 
@@ -72,7 +72,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Inicio de sesión unificado para Pacientes (B2C) y Farmacias (B2B).
+     * Inicio de sesión unificado para Clientes (B2C) y Farmacias (B2B).
      */
     public function login(Request $request): JsonResponse
     {
@@ -85,7 +85,7 @@ class AuthController extends Controller
             'password.required' => 'Ingresá tu contraseña.',
         ]);
 
-        $user = User::with('pharmacy')
+        $user = User::with(['pharmacy', 'profileUpdatedBy:id,name,role'])
             ->where('email', Str::lower($credentials['email']))
             ->first();
 
@@ -106,11 +106,11 @@ class AuthController extends Controller
     }
 
     /**
-     * Devuelve los datos actualizados del usuario autenticado (saldo, QR y marca de farmacia).
+     * Devuelve los datos actualizados del usuario autenticado (saldo, QR, auditoría y marca de farmacia).
      */
     public function me(Request $request): JsonResponse
     {
-        $user = $request->user()->load('pharmacy');
+        $user = $request->user()->load(['pharmacy', 'profileUpdatedBy:id,name,role']);
 
         return response()->json([
             'user' => $user,
@@ -130,7 +130,7 @@ class AuthController extends Controller
     }
 
     /**
-     * Genera un identificador legible y único para el código QR del paciente.
+     * Genera un identificador legible y único para el código QR del cliente.
      */
     private function buildPatientQrCode(Pharmacy $pharmacy, string $dni): string
     {

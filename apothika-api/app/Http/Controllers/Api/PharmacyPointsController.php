@@ -85,15 +85,10 @@ class PharmacyPointsController extends Controller
             ], 404);
         }
 
+        $patient->load('profileUpdatedBy:id,name,role');
+
         return response()->json([
-            'patient' => [
-                'id' => $patient->id,
-                'name' => $patient->name,
-                'email' => $patient->email,
-                'dni' => $patient->dni,
-                'qr_code' => $patient->qr_code,
-                'points_balance' => $patient->points_balance,
-            ],
+            'patient' => $this->formatPatientForCounter($patient),
             'conversion_rate' => [
                 'points_per_1000_ars' => $pharmacy->points_per_1000_ars,
             ],
@@ -152,17 +147,35 @@ class PharmacyPointsController extends Controller
             notes: $validated['notes'] ?? null
         );
 
+        $updatedPatient = $result['patient']->load('profileUpdatedBy:id,name,role');
+
         return response()->json([
-            'message' => "Se acreditaron +{$pointsToAward} puntos a {$result['patient']->name} por compra de venta libre.",
-            'patient' => [
-                'id' => $result['patient']->id,
-                'name' => $result['patient']->name,
-                'email' => $result['patient']->email,
-                'dni' => $result['patient']->dni,
-                'qr_code' => $result['patient']->qr_code,
-                'points_balance' => $result['patient']->points_balance,
-            ],
+            'message' => "Se acreditaron +{$pointsToAward} puntos a {$updatedPatient->name} por compra de venta libre.",
+            'patient' => $this->formatPatientForCounter($updatedPatient),
             'transaction' => $result['transaction'],
         ], 201);
+    }
+
+    /**
+     * Formatea la ficha del cliente para el mostrador manteniendo consistencia entre endpoints.
+     */
+    private function formatPatientForCounter(User $patient): array
+    {
+        return [
+            'id' => $patient->id,
+            'name' => $patient->name,
+            'email' => $patient->email,
+            'dni' => $patient->dni,
+            'phone' => $patient->phone,
+            'qr_code' => $patient->qr_code,
+            'points_balance' => $patient->points_balance,
+            'profile_updated_at' => $patient->profile_updated_at?->toISOString(),
+            'profile_update_reason' => $patient->profile_update_reason,
+            'profile_updated_by' => $patient->profileUpdatedBy ? [
+                'id' => $patient->profileUpdatedBy->id,
+                'name' => $patient->profileUpdatedBy->name,
+                'role' => $patient->profileUpdatedBy->role,
+            ] : null,
+        ];
     }
 }
