@@ -230,6 +230,20 @@ function selectProfile(linkId) {
   confirmUnlinkId.value = null;
   activeFilter.value = '';
   copiedCode.value = false;
+
+  if (linkId === null) {
+    activeBalance.value = loggedUser.value.points_balance || 0;
+    activeQrCode.value = loggedUser.value.qr_code || '';
+    activeDni.value = loggedUser.value.dni || '';
+  } else {
+    const member = familyMembers.value.find((m) => m.link_id === linkId);
+    if (member) {
+      activeBalance.value = member.points_balance ?? 0;
+      activeQrCode.value = member.qr_code || '';
+      activeDni.value = member.dni || '';
+    }
+  }
+
   loadPointsData({ page: 1 });
 }
 
@@ -454,10 +468,10 @@ onMounted(async () => {
           class="rounded-2xl border-2 border-brand-secondary/35 bg-brand-surface/75 p-4 sm:p-5 space-y-4"
         >
           <div class="space-y-1">
-            <h2 class="text-base font-extrabold text-brand-primary inline-flex items-center gap-2">
+            <p class="text-base font-extrabold text-brand-primary inline-flex items-center gap-2">
               <HeartHandshake class="w-5 h-5 text-brand-secondary shrink-0" aria-hidden="true" />
               <span>Vincular familiar a cargo</span>
-            </h2>
+            </p>
             <p class="text-xs text-brand-muted leading-relaxed">
               Ideal para acompañar a padres o abuelos que usan <strong>llavero físico con QR</strong>: podés consultar sus puntos y llevar un respaldo de su pase en tu celular.
             </p>
@@ -631,15 +645,25 @@ onMounted(async () => {
             <span>Desvincular</span>
           </button>
 
-          <button
-            v-else
-            type="button"
-            :disabled="isUnlinking"
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-game-error text-white font-bold transition cursor-pointer disabled:opacity-50"
-            @click="handleUnlinkMember(selectedMember.link_id)"
-          >
-            <span>{{ isUnlinking ? 'Quitando...' : 'Confirmar quitar' }}</span>
-          </button>
+          <template v-else>
+            <button
+              type="button"
+              :disabled="isUnlinking"
+              class="px-2 py-1 rounded-lg text-brand-muted hover:text-brand-primary font-bold transition cursor-pointer"
+              @click="confirmUnlinkId = null"
+            >
+              Cancelar
+            </button>
+
+            <button
+              type="button"
+              :disabled="isUnlinking"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-game-error text-white font-bold transition cursor-pointer disabled:opacity-50"
+              @click="handleUnlinkMember(selectedMember.link_id)"
+            >
+              <span>{{ isUnlinking ? 'Quitando...' : 'Confirmar quitar' }}</span>
+            </button>
+          </template>
         </div>
       </div>
 
