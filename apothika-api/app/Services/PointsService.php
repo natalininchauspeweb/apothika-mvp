@@ -17,6 +17,19 @@ use InvalidArgumentException;
 class PointsService
 {
     /**
+     * Rubros oficiales de venta libre (OTC) habilitados por normativa ANMAT.
+     */
+    public const OTC_CATEGORIES = [
+        'dermocosmetica' => 'Dermocosmética',
+        'proteccion_solar' => 'Protección solar',
+        'perfumeria' => 'Perfumería',
+        'suplementos' => 'Suplementos y vitaminas',
+        'cuidado_personal' => 'Cuidado personal',
+        'infantil' => 'Infantil y bebé',
+        'otros_otc' => 'Otros venta libre',
+    ];
+
+    /**
      * Escala de niveles basada en puntos históricos ganados (compras OTC + trivias).
      * Los canjes nunca hacen perder el nivel alcanzado.
      */
@@ -148,20 +161,27 @@ class PointsService
         int $points,
         ?int $amountArs = null,
         ?string $notes = null,
-        ?array $appliedTier = null
+        ?array $appliedTier = null,
+        ?string $otcCategory = null
     ): array {
         if ($points <= 0) {
             throw new InvalidArgumentException('La cantidad de puntos a acreditar debe ser mayor a cero.');
         }
 
-        $description = $this->buildOtcDescription($amountArs, $notes, $appliedTier);
+        $normalizedCategory = ($otcCategory && array_key_exists($otcCategory, self::OTC_CATEGORIES))
+            ? $otcCategory
+            : null;
+
+        $description = $this->buildOtcDescription($amountArs, $notes, $appliedTier, $normalizedCategory);
 
         return $this->applyMovement(
             pharmacy: $pharmacy,
             patient: $patient,
             type: 'purchase',
             pointsDelta: $points,
-            description: $description
+            description: $description,
+            otcCategory: $normalizedCategory,
+            amountArs: $amountArs
         );
     }
 
@@ -225,9 +245,20 @@ class PointsService
         string $type,
         int $pointsDelta,
         string $description,
-        ?int $referenceId = null
+        ?int $referenceId = null,
+        ?string $otcCategory = null,
+        ?int $amountArs = null
     ): array {
-        return DB::transaction(function () use ($pharmacy, $patient, $type, $pointsDelta, $description, $referenceId) {
+        return DB::transaction(function () use (
+            $pharmacy,
+            $patient,
+            $type,
+            $pointsDelta,
+            $description,
+            $referenceId,
+            $otcCategory,
+            $amountArs
+        ) {
             $lockedPatient = User::whereKey($patient->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -241,7 +272,7 @@ class PointsService
             $lockedPatient->points_balance = $newBalance;
             $lockedPatient->save();
 
-            $transaction = Transaction::create([
+            $transaction = new Transaction([
                 'patient_id' => $lockedPatient->id,
                 'pharmacy_id' => $pharmacy->id,
                 'type' => $type,
@@ -249,6 +280,11 @@ class PointsService
                 'description' => $description,
                 'reference_id' => $referenceId,
             ]);
+
+            // Asignación explícita de columnas analíticas (fuera de $fillable)
+            $transaction->otc_category = $otcCategory;
+            $transaction->amount_ars = $amountArs;
+            $transaction->save();
 
             return [
                 'patient' => $lockedPatient,
@@ -260,9 +296,16 @@ class PointsService
     /**
      * Arma una descripción clara y auditable para el historial del cliente.
      */
-    private function buildOtcDescription(?int $amountArs, ?string $notes, ?array $appliedTier = null): string
-    {
-        $base = 'Compra en mostrador — Venta libre (OTC)';
+    private function buildOtcDescription(
+        ?int $amountArs,
+        ?string $notes,
+        ?array $appliedTier = null,
+        ?string $otcCategory = null
+    ): string {
+        $categoryLabel = $otcCategory ? (self::OTC_CATEGORIES[$otcCategory] ?? null) : null;
+        $base = $categoryLabel
+            ? "Compra OTC — {$categoryLabel}"
+            : 'Compra en mostrador — Venta libre (OTC)';
 
         if ($amountArs !== null) {
             $formatted = number_format($amountArs, 0, ',', '.');

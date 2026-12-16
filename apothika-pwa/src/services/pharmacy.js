@@ -1,10 +1,16 @@
 import { apiRequest } from './api';
 
 /**
- * Obtiene las métricas generales y las últimas 10 transacciones de la farmacia.
+ * Obtiene métricas ejecutivas, rankings comerciales y últimas 10 transacciones de la farmacia.
+ * @param {'all' | '30d' | '7d'} period
  */
-export async function fetchPharmacyDashboard() {
-  return apiRequest('/pharmacy/dashboard');
+export async function fetchPharmacyDashboard(period = 'all') {
+  const params = new URLSearchParams();
+  if (period && period !== 'all') {
+    params.set('period', period);
+  }
+  const query = params.toString();
+  return apiRequest(`/pharmacy/dashboard${query ? `?${query}` : ''}`);
 }
 
 /**

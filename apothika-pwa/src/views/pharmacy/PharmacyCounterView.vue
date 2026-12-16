@@ -61,6 +61,16 @@ const amountArs = ref('');
 const manualPoints = ref('');
 const otcConfirmed = ref(false);
 const notes = ref('');
+const OTC_CATEGORIES = [
+  { slug: 'dermocosmetica', label: 'Dermocosmética' },
+  { slug: 'proteccion_solar', label: 'Protección solar' },
+  { slug: 'perfumeria', label: 'Perfumería' },
+  { slug: 'suplementos', label: 'Suplementos y vitaminas' },
+  { slug: 'cuidado_personal', label: 'Cuidado personal' },
+  { slug: 'infantil', label: 'Infantil y bebé' },
+  { slug: 'otros_otc', label: 'Otros venta libre' },
+];
+const otcCategory = ref('');
 const isAwarding = ref(false);
 const awardErrors = ref({});
 const lastAwardReceipt = ref(null);
@@ -293,6 +303,7 @@ async function handleRegisterOfflineClient() {
     amountArs.value = '';
     manualPoints.value = '';
     notes.value = '';
+    otcCategory.value = '';
     otcConfirmed.value = false;
 
     // Abrimos automáticamente el modal del llavero para imprimir o guardar el PDF
@@ -403,6 +414,7 @@ async function handleLookupPatient(explicitQuery = null) {
     amountArs.value = '';
     manualPoints.value = '';
     notes.value = '';
+    otcCategory.value = '';
     otcConfirmed.value = false;
   } catch (error) {
     feedback.show({
@@ -423,6 +435,7 @@ async function handleAwardPoints() {
 
   const payload = {
     identifier: foundPatient.value.qr_code || foundPatient.value.dni || foundPatient.value.email,
+    otc_category: otcCategory.value || null,
     otc_confirmed: otcConfirmed.value,
     notes: notes.value.trim() || null,
   };
@@ -462,6 +475,7 @@ async function handleAwardPoints() {
     amountArs.value = '';
     manualPoints.value = '';
     notes.value = '';
+    otcCategory.value = '';
     otcConfirmed.value = false;
 
     feedback.show({
@@ -1290,6 +1304,37 @@ function formatDate(isoString) {
               </div>
               <p v-if="awardMode === 'amount'" class="text-xs text-white/85">
                 Base {{ conversionRate.points_per_1000_ars }} pts/$1.000 × {{ conversionRate.multiplier_label }}
+              </p>
+            </div>
+
+            <!-- Selector rápido de rubro OTC para analítica del panel gerencial -->
+            <div class="space-y-2">
+              <p class="block text-xs font-bold text-apothika-charcoal">
+                Rubro de venta libre (para analítica del panel)
+              </p>
+              <div
+                role="group"
+                aria-label="Seleccionar rubro de venta libre"
+                class="flex flex-wrap gap-1.5"
+              >
+                <button
+                  v-for="cat in OTC_CATEGORIES"
+                  :key="cat.slug"
+                  type="button"
+                  :aria-pressed="otcCategory === cat.slug"
+                  class="px-3 py-1.5 rounded-full text-xs font-bold border-2 transition cursor-pointer"
+                  :class="
+                    otcCategory === cat.slug
+                      ? 'bg-apothika-emerald border-apothika-emerald text-white'
+                      : 'bg-white border-gray-200 text-brand-muted hover:border-apothika-emerald hover:text-apothika-charcoal'
+                  "
+                  @click="otcCategory = otcCategory === cat.slug ? '' : cat.slug"
+                >
+                  {{ cat.label }}
+                </button>
+              </div>
+              <p v-if="awardErrors.otc_category" class="text-xs font-medium text-game-error">
+                {{ awardErrors.otc_category[0] }}
               </p>
             </div>
 
