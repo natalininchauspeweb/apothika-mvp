@@ -70,7 +70,7 @@ class User extends Authenticatable
     {
         return $this->hasMany(FamilyLink::class, 'caretaker_id');
     }
-    
+
     /**
      * Relación N:M con trivias completadas por el cliente.
      */
@@ -91,5 +91,10 @@ class User extends Authenticatable
     public function isPatient(): bool
     {
         return $this->role === 'patient';
+    }
+
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class);
     }
 }

@@ -37,6 +37,7 @@ import { updateLocalPoints } from '../../services/auth';
 import { globalFeedbackKey } from '../../symbols/inject';
 import QrCodeCard from '../../components/QrCodeCard.vue';
 import QrScannerModal from '../../components/QrScannerModal.vue';
+import PushNotificationCard from '../../components/PushNotificationCard.vue';
 import BaseLoader from '../../components/BaseLoader.vue';
 import BaseLabel from '../../components/form/BaseLabel.vue';
 import BaseInput from '../../components/form/BaseInput.vue';
@@ -290,6 +291,9 @@ async function handleLinkFamilySubmit() {
     if (result.member) {
       familyMembers.value = [...familyMembers.value, result.member];
       selectedLinkId.value = result.member.link_id;
+      activeBalance.value = result.member.points_balance ?? 0;
+      activeQrCode.value = result.member.qr_code || '';
+      activeDni.value = result.member.dni || '';
     }
 
     showLinkForm.value = false;
@@ -326,6 +330,9 @@ async function handleUnlinkMember(linkId) {
     if (selectedLinkId.value === linkId) {
       selectedLinkId.value = null;
       activeFilter.value = '';
+      activeBalance.value = loggedUser.value.points_balance || 0;
+      activeQrCode.value = loggedUser.value.qr_code || '';
+      activeDni.value = loggedUser.value.dni || '';
       await loadPointsData({ page: 1 });
     }
 
@@ -965,6 +972,9 @@ onMounted(async () => {
         </button>
       </nav>
     </section>
+
+    <!-- Avisos Web Push en tiempo real (puntos propios y grupo familiar) -->
+    <PushNotificationCard v-if="!isViewingFamily" />
 
     <footer class="pt-2 pb-4 text-center text-xs text-brand-muted space-y-1.5">
       <p>

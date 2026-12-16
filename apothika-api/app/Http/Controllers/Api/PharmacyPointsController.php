@@ -9,6 +9,7 @@ use App\Models\Reward;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\PointsService;
+use App\Services\WebPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -20,7 +21,8 @@ class PharmacyPointsController extends Controller
      * Inyección de Dependencias mediante el Service Container de Laravel.
      */
     public function __construct(
-        private PointsService $pointsService
+        private PointsService $pointsService,
+        private WebPushService $webPushService
     ) {}
 
     /**
@@ -406,6 +408,16 @@ class PharmacyPointsController extends Controller
 
         $updatedPatient = $result['patient']->load('profileUpdatedBy:id,name,role');
         $tierAfter = $this->pointsService->getPatientTier($updatedPatient);
+
+        // Notificación Web Push post-commit al cliente y a sus cuidadores familiares
+        $categorySlug = $validated['otc_category'] ?? null;
+        $categoryLabel = $categorySlug ? (PointsService::OTC_CATEGORIES[$categorySlug] ?? null) : null;
+        $this->webPushService->notifyOtcPointsAwarded(
+            pharmacy: $pharmacy,
+            client: $updatedPatient,
+            points: $pointsToAward,
+            categoryLabel: $categoryLabel
+        );
 
         return response()->json([
             'message' => "Se acreditaron +{$pointsToAward} puntos a {$updatedPatient->name} por compra de venta libre.",

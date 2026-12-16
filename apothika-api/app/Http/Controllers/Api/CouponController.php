@@ -7,6 +7,7 @@ use App\Models\RedeemedCoupon;
 use App\Models\Reward;
 use App\Models\User;
 use App\Services\PointsService;
+use App\Services\WebPushService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,7 +17,8 @@ use InvalidArgumentException;
 class CouponController extends Controller
 {
     public function __construct(
-        private PointsService $pointsService
+        private PointsService $pointsService,
+        private WebPushService $webPushService
     ) {}
 
     /**
@@ -165,6 +167,15 @@ class CouponController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        // Notificación Web Push post-commit al cliente y a sus cuidadores familiares
+        $patient->refresh();
+        $this->webPushService->notifyCouponApplied(
+            pharmacy: $pharmacy,
+            client: $patient,
+            rewardTitle: $reward->title,
+            inCounter: true
+        );
+
         return response()->json([
             'message' => "¡Beneficio aplicado en caja para {$patient->name}! Se descontaron {$reward->points_cost} pts (comprobante {$result['coupon']->redeem_code}).",
             'coupon' => $result['coupon'],
@@ -188,7 +199,7 @@ class CouponController extends Controller
 
         $coupon = RedeemedCoupon::with([
             'reward:id,title,description,points_cost',
-            'patient:id,name,dni,email',
+            'patient:id,pharmacy_id,name,dni,email,points_balance,has_physical_keychain',
         ])
             ->where('pharmacy_id', $request->user()->pharmacy_id)
             ->where('redeem_code', $code)
@@ -211,6 +222,16 @@ class CouponController extends Controller
         $coupon->status = 'used';
         $coupon->used_at = now();
         $coupon->save();
+
+        // Notificación Web Push post-commit al cliente y a sus cuidadores familiares
+        if ($coupon->patient && $coupon->reward) {
+            $this->webPushService->notifyCouponApplied(
+                pharmacy: $request->user()->pharmacy,
+                client: $coupon->patient,
+                rewardTitle: $coupon->reward->title,
+                inCounter: false
+            );
+        }
 
         return response()->json([
             'message' => '¡Cupón validado correctamente! Beneficio aplicado en caja.',

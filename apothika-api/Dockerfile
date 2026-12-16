@@ -55,6 +55,7 @@ elif [ ! -f storage/app/public/logos/farmacia-dalton.webp ]; then\n\
 fi\n\
 php artisan db:seed --class=TriviaSeeder --force\n\
 php artisan db:seed --class=DemoKeychainSeeder --force\n\
+php artisan db:seed --class=DemoPresentationSeeder --force\n\
 chown -R www-data:www-data storage bootstrap/cache\n\
 php artisan config:clear\n\
 exec apache2-foreground\n' > /usr/local/bin/start-container \
