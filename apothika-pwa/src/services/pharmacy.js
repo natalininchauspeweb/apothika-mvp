@@ -48,6 +48,17 @@ export async function awardOtcPurchasePoints(payload) {
 }
 
 /**
+ * [B2B] Canjea y aplica un beneficio directamente en caja para un cliente identificado
+ * (ideal para clientes con llavero físico QR sin celular).
+ */
+export async function redeemRewardInCounter(patientId, payload) {
+  return apiRequest(`/pharmacy/patients/${patientId}/redeem`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+/**
  * Valida y marca como utilizado un cupón presentado en caja.
  */
 export async function validatePharmacyCoupon(redeemCode) {

@@ -11,7 +11,7 @@ use InvalidArgumentException;
 
 /**
  * Servicio centralizado de gestión de puntos y niveles de fidelización.
- * Garantiza consistencia ACID entre el saldo del paciente (users.points_balance)
+ * Garantiza consistencia ACID entre el saldo del cliente (users.points_balance)
  * y el historial inmutable de movimientos (transactions).
  */
 class PointsService
@@ -51,7 +51,7 @@ class PointsService
     ];
 
     /**
-     * Busca un paciente perteneciente a la farmacia indicada mediante
+     * Busca un cliente perteneciente a la farmacia indicada mediante
      * su código QR personal, DNI o correo electrónico.
      */
     public function findPatientForPharmacy(Pharmacy $pharmacy, string $query): ?User
@@ -74,7 +74,7 @@ class PointsService
     }
 
     /**
-     * Devuelve la suma histórica de puntos ganados por el paciente (sin descontar canjes).
+     * Devuelve la suma histórica de puntos ganados por el cliente (sin descontar canjes).
      */
     public function getLifetimePoints(User $patient): int
     {
@@ -84,7 +84,7 @@ class PointsService
     }
 
     /**
-     * Calcula el nivel actual del paciente, su multiplicador OTC y progreso al próximo nivel.
+     * Calcula el nivel actual del cliente, su multiplicador OTC y progreso al próximo nivel.
      */
     public function getPatientTier(User $patient): array
     {
@@ -127,7 +127,7 @@ class PointsService
 
     /**
      * Calcula los puntos enteros a otorgar según el monto en pesos argentinos (ARS)
-     * de productos de venta libre (OTC), aplicando el multiplicador del nivel del paciente.
+     * de productos de venta libre (OTC), aplicando el multiplicador del nivel del cliente.
      */
     public function calculatePointsFromOtcAmount(Pharmacy $pharmacy, int $amountArs, ?User $patient = null): int
     {
@@ -188,7 +188,7 @@ class PointsService
     }
 
     /**
-     * Descuenta puntos cuando el paciente canjea un beneficio del catálogo.
+     * Descuenta puntos cuando el cliente canjea un beneficio (desde la app o en mostrador).
      *
      * @return array{patient: User, transaction: Transaction}
      */
@@ -197,14 +197,19 @@ class PointsService
         User $patient,
         int $pointsCost,
         int $couponId,
-        string $rewardTitle
+        string $rewardTitle,
+        bool $inCounter = false
     ): array {
+        $prefix = $inCounter
+            ? 'Canje presencial en mostrador'
+            : 'Canje de beneficio';
+
         return $this->applyMovement(
             pharmacy: $pharmacy,
             patient: $patient,
             type: 'redemption',
             pointsDelta: -$pointsCost,
-            description: "Canje de beneficio: {$rewardTitle}",
+            description: "{$prefix}: {$rewardTitle}",
             referenceId: $couponId
         );
     }
@@ -253,7 +258,7 @@ class PointsService
     }
 
     /**
-     * Arma una descripción clara y auditable para el historial del paciente.
+     * Arma una descripción clara y auditable para el historial del cliente.
      */
     private function buildOtcDescription(?int $amountArs, ?string $notes, ?array $appliedTier = null): string
     {

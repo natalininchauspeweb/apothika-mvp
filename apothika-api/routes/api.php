@@ -70,6 +70,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
             // Validador de cupones en caja
             Route::post('/coupons/validate', [CouponController::class, 'validateInCounter']);
+            Route::post('/patients/{patient}/redeem', [CouponController::class, 'redeemInCounter']);
 
             // Personalización White-Label
             Route::post('/branding', [PharmacyController::class, 'updateBranding']);

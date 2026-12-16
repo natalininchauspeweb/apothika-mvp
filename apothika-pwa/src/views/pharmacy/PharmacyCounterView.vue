@@ -6,6 +6,7 @@ import {
   Camera,
   CheckCircle2,
   Coins,
+  Gift,
   KeyRound,
   Pencil,
   QrCode,
@@ -22,12 +23,15 @@ import {
 import { useAuth } from '../../composables/useAuth';
 import {
   awardOtcPurchasePoints,
+  fetchPharmacyRewards,
   lookupPharmacyPatient,
+  redeemRewardInCounter,
   registerOfflinePharmacyClient,
   updatePharmacyClientProfile,
   validatePharmacyCoupon,
 } from '../../services/pharmacy';
 import { globalFeedbackKey } from '../../symbols/inject';
+import BaseLoader from '../../components/BaseLoader.vue';
 import QrScannerModal from '../../components/QrScannerModal.vue';
 import PhysicalKeychainModal from '../../components/PhysicalKeychainModal.vue';
 import BaseLabel from '../../components/form/BaseLabel.vue';
@@ -85,6 +89,17 @@ const clientEditForm = ref({
   titular_consent_confirmed: false,
 });
 
+// --- Estado de canje presencial de beneficios en mostrador ---
+const showCounterRedeem = ref(false);
+const isLoadingRewards = ref(false);
+const pharmacyRewards = ref([]);
+const rewardsLoaded = ref(false);
+const selectedRewardId = ref(null);
+const redeemConsentConfirmed = ref(false);
+const isRedeemingInCounter = ref(false);
+const redeemErrors = ref({});
+const lastCounterRedeemReceipt = ref(null);
+
 // --- Estado pestaña 2: Validación de cupón ---
 const couponCode = ref('');
 const isValidatingCoupon = ref(false);
@@ -114,6 +129,123 @@ const previewPoints = computed(() => {
 
   return Math.floor((parsedAmount * rate * multiplier) / 100000);
 });
+
+const activeRewards = computed(() =>
+  pharmacyRewards.value
+    .filter((reward) => reward.is_active)
+    .slice()
+    .sort((a, b) => a.points_cost - b.points_cost)
+);
+
+const selectedReward = computed(
+  () => activeRewards.value.find((reward) => reward.id === selectedRewardId.value) || null
+);
+
+const canAffordSelectedReward = computed(() => {
+  if (!foundPatient.value || !selectedReward.value) return false;
+  return (foundPatient.value.points_balance || 0) >= selectedReward.value.points_cost;
+});
+
+const balanceAfterRedeem = computed(() => {
+  if (!foundPatient.value || !selectedReward.value) return 0;
+  return Math.max(0, (foundPatient.value.points_balance || 0) - selectedReward.value.points_cost);
+});
+
+async function loadActiveRewardsIfNeeded() {
+  if (rewardsLoaded.value || isLoadingRewards.value) return;
+
+  isLoadingRewards.value = true;
+  try {
+    const data = await fetchPharmacyRewards();
+    pharmacyRewards.value = Array.isArray(data) ? data : data.rewards || [];
+    rewardsLoaded.value = true;
+  } catch (error) {
+    feedback.show({
+      type: 'error',
+      message: error.message || 'No pudimos cargar los beneficios activos de tu farmacia.',
+    });
+  } finally {
+    isLoadingRewards.value = false;
+  }
+}
+
+async function toggleCounterRedeem() {
+  if (showCounterRedeem.value) {
+    showCounterRedeem.value = false;
+    redeemErrors.value = {};
+    return;
+  }
+
+  isEditingClient.value = false;
+  clientEditErrors.value = {};
+  showCounterRedeem.value = true;
+  selectedRewardId.value = null;
+  redeemConsentConfirmed.value = false;
+  redeemErrors.value = {};
+
+  await loadActiveRewardsIfNeeded();
+}
+
+function selectCounterReward(reward) {
+  if (!foundPatient.value || (foundPatient.value.points_balance || 0) < reward.points_cost) {
+    return;
+  }
+  selectedRewardId.value = reward.id;
+  redeemErrors.value = {};
+}
+
+async function handleCounterRedeem() {
+  if (
+    !foundPatient.value ||
+    !selectedReward.value ||
+    !canAffordSelectedReward.value ||
+    isRedeemingInCounter.value
+  ) {
+    return;
+  }
+
+  isRedeemingInCounter.value = true;
+  redeemErrors.value = {};
+  feedback.clear();
+
+  try {
+    const result = await redeemRewardInCounter(foundPatient.value.id, {
+      reward_id: selectedReward.value.id,
+      titular_consent_confirmed: redeemConsentConfirmed.value,
+    });
+
+    foundPatient.value = {
+      ...foundPatient.value,
+      points_balance: result.points_balance,
+    };
+
+    lastCounterRedeemReceipt.value = {
+      rewardTitle: result.coupon?.reward?.title || selectedReward.value.title,
+      pointsCost: result.coupon?.reward?.points_cost || selectedReward.value.points_cost,
+      redeemCode: result.coupon?.redeem_code,
+      usedAt: result.coupon?.used_at,
+      newBalance: result.points_balance,
+    };
+
+    selectedRewardId.value = null;
+    redeemConsentConfirmed.value = false;
+    showCounterRedeem.value = false;
+
+    feedback.show({
+      type: 'success',
+      message: result.message || 'Beneficio canjeado y aplicado en caja.',
+      duration: 7000,
+    });
+  } catch (error) {
+    redeemErrors.value = error.errors || {};
+    feedback.show({
+      type: 'error',
+      message: error.message || 'No pudimos completar el canje en mostrador.',
+    });
+  } finally {
+    isRedeemingInCounter.value = false;
+  }
+}
 
 function toggleOfflineForm() {
   showOfflineForm.value = !showOfflineForm.value;
@@ -153,6 +285,10 @@ async function handleRegisterOfflineClient() {
     searchQuery.value = result.patient.dni || result.patient.qr_code || '';
     showOfflineForm.value = false;
     isEditingClient.value = false;
+    showCounterRedeem.value = false;
+    selectedRewardId.value = null;
+    redeemConsentConfirmed.value = false;
+    lastCounterRedeemReceipt.value = null;
     lastAwardReceipt.value = null;
     amountArs.value = '';
     manualPoints.value = '';
@@ -180,6 +316,8 @@ async function handleRegisterOfflineClient() {
 
 function openClientEdit() {
   if (!foundPatient.value) return;
+  showCounterRedeem.value = false;
+  redeemErrors.value = {};
   clientEditForm.value = {
     name: foundPatient.value.name || '',
     dni: foundPatient.value.dni || '',
@@ -246,6 +384,11 @@ async function handleLookupPatient(explicitQuery = null) {
   showOfflineForm.value = false;
   isEditingClient.value = false;
   clientEditErrors.value = {};
+  showCounterRedeem.value = false;
+  selectedRewardId.value = null;
+  redeemConsentConfirmed.value = false;
+  redeemErrors.value = {};
+  lastCounterRedeemReceipt.value = null;
   lastAwardReceipt.value = null;
   awardErrors.value = {};
   feedback.clear();
@@ -405,7 +548,7 @@ function formatDate(isoString) {
           Mostrador
         </h1>
         <p class="text-sm text-brand-muted">
-          Escaneá códigos QR (app o llavero físico), buscá por DNI o registrá nuevos clientes en segundos.
+          Escaneá códigos QR (app o llavero físico), acreditá compras OTC, canjeá beneficios en caja o registrá clientes en segundos.
         </p>
       </div>
 
@@ -429,7 +572,7 @@ function formatDate(isoString) {
           @click="activeTab = 'points'"
         >
           <Coins class="w-4 h-4" aria-hidden="true" />
-          <span>Acreditar OTC</span>
+          <span>Cliente y puntos</span>
         </button>
 
         <button
@@ -458,7 +601,7 @@ function formatDate(isoString) {
       :aria-labelledby="activeTab === 'points' ? 'tab-counter-points' : 'tab-counter-coupon'"
     >
       <!-- ================================================================
-           PESTAÑA 1: BUSCAR CLIENTE, ALTA SIN CELULAR Y ACREDITAR OTC
+           PESTAÑA 1: BUSCAR CLIENTE, ALTA SIN CELULAR, CANJE Y OTC
            ================================================================ -->
       <section v-if="activeTab === 'points'" aria-labelledby="counter-points-heading" class="space-y-5">
         <!-- Paso 1: Identificar cliente o registrar sin celular -->
@@ -504,7 +647,7 @@ function formatDate(isoString) {
                 id="patient-lookup-input"
                 v-model="searchQuery"
                 type="text"
-                placeholder="Ej: 38456123, APO-DAL-1-38456123 o email"
+                placeholder="Ej: 12456789, APO-DAL-12456789 o email"
                 required
               />
             </div>
@@ -632,7 +775,7 @@ function formatDate(isoString) {
           </div>
         </div>
 
-        <!-- Paso 2: Cliente identificado + Edición asistida + Formulario OTC -->
+        <!-- Paso 2: Cliente identificado + Canje en mostrador + Edición asistida + OTC -->
         <div v-if="foundPatient" class="card-duo p-6 space-y-6 border-apothika-emerald/35">
           <!-- Ficha del cliente + Nivel + Acciones -->
           <div class="rounded-2xl bg-apothika-offwhite border-2 border-apothika-emerald/15 p-4 space-y-3">
@@ -674,6 +817,21 @@ function formatDate(isoString) {
                 </div>
 
                 <div class="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 text-xs font-bold transition cursor-pointer"
+                    :class="
+                      showCounterRedeem
+                        ? 'border-apothika-emerald bg-apothika-emerald text-white'
+                        : 'border-apothika-emerald/40 bg-apothika-mint/15 hover:bg-apothika-mint/30 text-apothika-emerald'
+                    "
+                    @click="toggleCounterRedeem"
+                  >
+                    <X v-if="showCounterRedeem" class="w-3.5 h-3.5" aria-hidden="true" />
+                    <Gift v-else class="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{{ showCounterRedeem ? 'Cerrar canje' : 'Canjear beneficio' }}</span>
+                  </button>
+
                   <button
                     type="button"
                     class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-apothika-emerald/30 bg-white hover:border-apothika-emerald text-xs font-bold text-apothika-emerald transition cursor-pointer"
@@ -721,6 +879,191 @@ function formatDate(isoString) {
                   por {{ foundPatient.profile_updated_by.name }}
                 </template>
               </span>
+            </p>
+          </div>
+
+          <!-- Panel de canje directo de beneficios en mostrador (sin celular) -->
+          <div
+            v-if="showCounterRedeem"
+            class="rounded-2xl border-2 border-apothika-emerald/35 bg-white p-5 space-y-4"
+          >
+            <div class="space-y-1">
+              <h3 class="text-base font-extrabold text-apothika-emerald inline-flex items-center gap-2">
+                <Gift class="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>Canjear beneficio en mostrador</span>
+              </h3>
+              <p class="text-xs text-brand-muted leading-relaxed">
+                Aplicá un premio del catálogo directamente en caja para <strong>{{ foundPatient.name }}</strong> (ideal para clientes con llavero físico QR). El descuento de puntos y el comprobante quedan registrados al instante.
+              </p>
+            </div>
+
+            <div
+              v-if="isLoadingRewards"
+              role="status"
+              aria-live="polite"
+              class="py-6 flex flex-col items-center gap-2 text-xs text-brand-muted"
+            >
+              <BaseLoader color="#165A4B" size="sm" />
+              <p>Cargando beneficios activos...</p>
+            </div>
+
+            <div
+              v-else-if="activeRewards.length === 0"
+              class="rounded-2xl bg-gray-50 border border-gray-200 p-4 text-xs text-brand-muted text-center"
+            >
+              No hay beneficios activos en tu catálogo. Activá o creá uno desde la sección <strong>Beneficios</strong>.
+            </div>
+
+            <form v-else class="space-y-4" novalidate @submit.prevent="handleCounterRedeem">
+              <div
+                role="radiogroup"
+                aria-label="Beneficios disponibles para canje en mostrador"
+                class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+              >
+                <button
+                  v-for="reward in activeRewards"
+                  :key="reward.id"
+                  type="button"
+                  role="radio"
+                  :aria-checked="selectedRewardId === reward.id"
+                  :disabled="(foundPatient.points_balance || 0) < reward.points_cost || isRedeemingInCounter"
+                  class="text-left p-3.5 rounded-2xl border-2 transition flex flex-col justify-between gap-2"
+                  :class="[
+                    (foundPatient.points_balance || 0) < reward.points_cost
+                      ? 'border-gray-200 bg-gray-50/80 opacity-65 cursor-not-allowed'
+                      : selectedRewardId === reward.id
+                        ? 'border-apothika-emerald bg-apothika-mint/15 ring-2 ring-apothika-emerald/20 cursor-pointer'
+                        : 'border-gray-200 bg-white hover:border-apothika-emerald/60 cursor-pointer',
+                  ]"
+                  @click="selectCounterReward(reward)"
+                >
+                  <div class="space-y-1">
+                    <div class="flex items-start justify-between gap-2">
+                      <span class="text-sm font-extrabold text-apothika-charcoal leading-snug">
+                        {{ reward.title }}
+                      </span>
+                      <span
+                        class="shrink-0 px-2 py-0.5 rounded-full text-[11px] font-extrabold"
+                        :class="
+                          (foundPatient.points_balance || 0) >= reward.points_cost
+                            ? 'bg-apothika-emerald text-white'
+                            : 'bg-gray-200 text-brand-muted'
+                        "
+                      >
+                        {{ formatNumber(reward.points_cost) }} pts
+                      </span>
+                    </div>
+                    <p v-if="reward.description" class="text-xs text-brand-muted line-clamp-2">
+                      {{ reward.description }}
+                    </p>
+                  </div>
+
+                  <p
+                    class="text-[11px] font-bold"
+                    :class="
+                      (foundPatient.points_balance || 0) >= reward.points_cost
+                        ? 'text-apothika-emerald'
+                        : 'text-brand-muted'
+                    "
+                  >
+                    {{
+                      (foundPatient.points_balance || 0) >= reward.points_cost
+                        ? selectedRewardId === reward.id
+                          ? 'Seleccionado para aplicar en caja'
+                          : 'Disponible con su saldo actual'
+                        : `Le faltan ${formatNumber(reward.points_cost - (foundPatient.points_balance || 0))} pts`
+                    }}
+                  </p>
+                </button>
+              </div>
+
+              <!-- Resumen del descuento seleccionado -->
+              <div
+                v-if="selectedReward && canAffordSelectedReward"
+                class="rounded-2xl bg-apothika-offwhite border border-apothika-emerald/25 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+              >
+                <span class="text-apothika-charcoal">
+                  Beneficio: <strong class="font-extrabold">{{ selectedReward.title }}</strong>
+                </span>
+                <span class="font-bold text-apothika-emerald">
+                  {{ formatNumber(foundPatient.points_balance) }} − {{ formatNumber(selectedReward.points_cost) }} =
+                  <strong>{{ formatNumber(balanceAfterRedeem) }} pts restantes</strong>
+                </span>
+              </div>
+
+              <!-- Confirmación presencial obligatoria -->
+              <div
+                class="rounded-2xl border-2 p-3.5 transition"
+                :class="
+                  redeemErrors.titular_consent_confirmed
+                    ? 'border-game-error bg-game-error/8'
+                    : 'border-apothika-emerald/25 bg-apothika-offwhite'
+                "
+              >
+                <label for="counter-redeem-consent" class="flex items-start gap-3 cursor-pointer">
+                  <input
+                    id="counter-redeem-consent"
+                    v-model="redeemConsentConfirmed"
+                    type="checkbox"
+                    class="mt-1 w-4 h-4 accent-apothika-emerald rounded cursor-pointer shrink-0"
+                  />
+                  <span class="text-xs leading-relaxed text-apothika-charcoal">
+                    <strong class="font-extrabold">Conformidad presencial del cliente:</strong>
+                    confirmo que {{ foundPatient.name }} solicitó personalmente canjear este beneficio en mostrador y que se aplicará en esta compra.
+                  </span>
+                </label>
+                <p
+                  v-if="redeemErrors.titular_consent_confirmed"
+                  class="mt-2 text-xs font-bold text-game-error"
+                >
+                  {{ redeemErrors.titular_consent_confirmed[0] }}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap justify-end gap-2.5">
+                <button
+                  type="button"
+                  class="px-4 py-2 rounded-xl border-2 border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-apothika-charcoal transition cursor-pointer"
+                  :disabled="isRedeemingInCounter"
+                  @click="toggleCounterRedeem"
+                >
+                  Cancelar
+                </button>
+                <LoaderButton
+                  :loading="isRedeemingInCounter"
+                  :disabled="!selectedReward || !canAffordSelectedReward || !redeemConsentConfirmed"
+                  variant="apothika"
+                >
+                  <Gift class="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {{
+                      selectedReward
+                        ? `Aplicar canje (-${formatNumber(selectedReward.points_cost)} pts)`
+                        : 'Seleccioná un beneficio'
+                    }}
+                  </span>
+                </LoaderButton>
+              </div>
+            </form>
+          </div>
+
+          <!-- Comprobante inmediato tras canjear en mostrador -->
+          <div
+            v-if="lastCounterRedeemReceipt"
+            role="status"
+            aria-live="polite"
+            class="rounded-2xl border-2 border-game-success bg-game-success/10 p-4 space-y-1 text-sm text-green-950"
+          >
+            <p class="font-extrabold inline-flex items-center gap-2">
+              <CheckCircle2 class="w-5 h-5 text-game-success shrink-0" aria-hidden="true" />
+              <span>Beneficio aplicado en caja: {{ lastCounterRedeemReceipt.rewardTitle }}</span>
+            </p>
+            <p class="text-xs leading-relaxed">
+              Comprobante: <strong class="font-mono">{{ lastCounterRedeemReceipt.redeemCode }}</strong>
+              · Descuento: <strong>-{{ formatNumber(lastCounterRedeemReceipt.pointsCost) }} pts</strong>
+            </p>
+            <p class="text-xs font-bold">
+              Nuevo saldo del cliente: {{ formatNumber(lastCounterRedeemReceipt.newBalance) }} pts
             </p>
           </div>
 
