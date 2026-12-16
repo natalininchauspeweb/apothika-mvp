@@ -66,6 +66,11 @@ class User extends Authenticatable
         return $this->hasMany(RedeemedCoupon::class, 'patient_id');
     }
 
+    public function familyLinks(): HasMany
+    {
+        return $this->hasMany(FamilyLink::class, 'caretaker_id');
+    }
+    
     /**
      * Relación N:M con trivias completadas por el cliente.
      */

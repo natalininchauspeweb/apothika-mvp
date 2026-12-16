@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\RewardController;
 use App\Http\Controllers\Api\TriviaController;
 use App\Http\Controllers\PwaManifestController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\FamilyLinkController;
 
 Route::get('/manifest.webmanifest', [PwaManifestController::class, 'manifest']);
 Route::get('/pwa-icon/{size}', [PwaManifestController::class, 'icon'])
@@ -42,6 +43,10 @@ Route::middleware('auth:sanctum')->group(function () {
         ->group(function () {
             Route::get('/points', [PatientPointsController::class, 'summary']);
             Route::patch('/profile', [ProfileController::class, 'updateOwnProfile']);
+            Route::get('/family', [FamilyLinkController::class, 'index']);
+            Route::post('/family', [FamilyLinkController::class, 'store']);
+            Route::get('/family/{familyLink}/points', [FamilyLinkController::class, 'summary']);
+            Route::delete('/family/{familyLink}', [FamilyLinkController::class, 'destroy']);
 
             Route::get('/rewards', [RewardController::class, 'indexForPatient']);
             Route::post('/rewards/{reward}/redeem', [CouponController::class, 'redeem']);
