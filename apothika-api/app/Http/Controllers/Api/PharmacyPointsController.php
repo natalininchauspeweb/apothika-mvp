@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\PointsService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class PharmacyPointsController extends Controller
 {
@@ -96,6 +97,79 @@ class PharmacyPointsController extends Controller
     }
 
     /**
+     * [B2B] Alta rápida presencial de un cliente sin celular (llavero físico con QR).
+     * No requiere correo ni contraseña y deja constancia de conformidad (Ley 25.326).
+     */
+    public function registerOfflineClient(Request $request): JsonResponse
+    {
+        $pharmacyUser = $request->user();
+        $pharmacy = $pharmacyUser->pharmacy;
+
+        if (is_string($request->input('dni'))) {
+            $request->merge([
+                'dni' => preg_replace('/\D+/', '', $request->input('dni')),
+            ]);
+        }
+
+        if (is_string($request->input('name'))) {
+            $request->merge(['name' => trim($request->input('name'))]);
+        }
+
+        if ($request->has('phone')) {
+            $phone = is_string($request->input('phone')) ? trim($request->input('phone')) : null;
+            $request->merge(['phone' => $phone === '' ? null : $phone]);
+        }
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'min:2', 'max:120'],
+            'dni' => ['required', 'string', 'regex:/^[0-9]{7,9}$/', 'unique:users,dni'],
+            'phone' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+\-\s()]{6,30}$/'],
+            'titular_consent_confirmed' => ['required', 'accepted'],
+        ], [
+            'name.required' => 'Ingresá el nombre y apellido del cliente.',
+            'name.min' => 'El nombre debe tener al menos :min caracteres.',
+            'dni.required' => 'Ingresá el DNI del cliente (sin puntos ni espacios).',
+            'dni.regex' => 'El DNI debe contener entre 7 y 9 dígitos numéricos sin puntos.',
+            'dni.unique' => 'Ya existe un cliente registrado con ese DNI. Buscalo en mostrador para imprimir su llavero.',
+            'phone.regex' => 'Ingresá un teléfono válido (solo números, espacios, guiones o signo +).',
+            'titular_consent_confirmed.required' => 'Debés confirmar la conformidad presencial del cliente.',
+            'titular_consent_confirmed.accepted' => 'Por normativa de protección de datos (Ley 25.326), debés confirmar la conformidad presencial del titular.',
+        ]);
+
+        $prefix = Str::upper(Str::substr(Str::slug($pharmacy->name, ''), 0, 3));
+
+        $client = new User([
+            'pharmacy_id' => $pharmacy->id,
+            'name' => $validated['name'],
+            'dni' => $validated['dni'],
+            'phone' => $validated['phone'] ?? null,
+            'email' => null,
+            'password' => null,
+        ]);
+
+        // Asignación explícita fuera de $fillable
+        $client->role = 'patient';
+        $client->points_balance = 0;
+        $client->qr_code = "APO-{$prefix}-{$pharmacy->id}-{$validated['dni']}";
+        $client->has_physical_keychain = true;
+        $client->keychain_issued_at = now();
+        $client->profile_updated_by = $pharmacyUser->id;
+        $client->profile_updated_at = now();
+        $client->profile_update_reason = 'Alta presencial en mostrador con emisión de llavero físico QR';
+        $client->save();
+
+        $client->load('profileUpdatedBy:id,name,role');
+
+        return response()->json([
+            'message' => "Cliente {$client->name} registrado con éxito. Ya podés imprimir su llavero QR y acreditar puntos.",
+            'patient' => $this->formatPatientForCounter($client),
+            'conversion_rate' => [
+                'points_per_1000_ars' => $pharmacy->points_per_1000_ars,
+            ],
+        ], 201);
+    }
+
+    /**
      * Acredita puntos a un cliente por compra de productos de venta libre (OTC) en mostrador.
      * Permite enviar el monto en ARS (cálculo automático) o una cantidad manual de puntos.
      */
@@ -159,7 +233,7 @@ class PharmacyPointsController extends Controller
     /**
      * Formatea la ficha del cliente para el mostrador manteniendo consistencia entre endpoints.
      */
-    private function formatPatientForCounter(User $patient): array
+private function formatPatientForCounter(User $patient): array
     {
         return [
             'id' => $patient->id,
@@ -168,6 +242,8 @@ class PharmacyPointsController extends Controller
             'dni' => $patient->dni,
             'phone' => $patient->phone,
             'qr_code' => $patient->qr_code,
+            'has_physical_keychain' => (bool) $patient->has_physical_keychain,
+            'keychain_issued_at' => $patient->keychain_issued_at?->toISOString(),
             'points_balance' => $patient->points_balance,
             'profile_updated_at' => $patient->profile_updated_at?->toISOString(),
             'profile_update_reason' => $patient->profile_update_reason,

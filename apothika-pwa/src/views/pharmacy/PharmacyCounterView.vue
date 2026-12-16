@@ -6,29 +6,41 @@ import {
   Camera,
   CheckCircle2,
   Coins,
+  KeyRound,
+  Pencil,
   QrCode,
+  Save,
   Search,
   ShieldAlert,
+  ShieldCheck,
   Ticket,
   TrendingUp,
   UserCheck,
+  UserPlus,
+  X,
 } from 'lucide-vue-next';
+import { useAuth } from '../../composables/useAuth';
 import {
   awardOtcPurchasePoints,
   lookupPharmacyPatient,
+  registerOfflinePharmacyClient,
+  updatePharmacyClientProfile,
   validatePharmacyCoupon,
 } from '../../services/pharmacy';
 import { globalFeedbackKey } from '../../symbols/inject';
 import QrScannerModal from '../../components/QrScannerModal.vue';
+import PhysicalKeychainModal from '../../components/PhysicalKeychainModal.vue';
 import BaseLabel from '../../components/form/BaseLabel.vue';
 import BaseInput from '../../components/form/BaseInput.vue';
 import LoaderButton from '../../components/form/LoaderButton.vue';
 
 const route = useRoute();
+const { loggedUser } = useAuth();
 const feedback = inject(globalFeedbackKey);
 
 const activeTab = ref(route.query.tab === 'coupon' ? 'coupon' : 'points'); // 'points' | 'coupon'
 const scannerTarget = ref(null); // null | 'patient' | 'coupon'
+const showKeychainModal = ref(false);
 
 // --- Estado pestaña 1: Acreditación de puntos OTC ---
 const searchQuery = ref('');
@@ -48,6 +60,30 @@ const notes = ref('');
 const isAwarding = ref(false);
 const awardErrors = ref({});
 const lastAwardReceipt = ref(null);
+
+// --- Estado de alta presencial sin celular (Llavero físico QR) ---
+const showOfflineForm = ref(false);
+const isRegisteringOffline = ref(false);
+const offlineErrors = ref({});
+const offlineForm = ref({
+  name: '',
+  dni: '',
+  phone: '',
+  titular_consent_confirmed: false,
+});
+
+// --- Estado de edición asistida de perfil en mostrador (Ley 25.326) ---
+const isEditingClient = ref(false);
+const isSavingClient = ref(false);
+const clientEditErrors = ref({});
+const clientEditForm = ref({
+  name: '',
+  dni: '',
+  email: '',
+  phone: '',
+  reason: '',
+  titular_consent_confirmed: false,
+});
 
 // --- Estado pestaña 2: Validación de cupón ---
 const couponCode = ref('');
@@ -79,6 +115,127 @@ const previewPoints = computed(() => {
   return Math.floor((parsedAmount * rate * multiplier) / 100000);
 });
 
+function toggleOfflineForm() {
+  showOfflineForm.value = !showOfflineForm.value;
+  offlineErrors.value = {};
+  if (showOfflineForm.value) {
+    offlineForm.value = {
+      name: '',
+      dni: '',
+      phone: '',
+      titular_consent_confirmed: false,
+    };
+  }
+}
+
+async function handleRegisterOfflineClient() {
+  if (isRegisteringOffline.value) return;
+
+  isRegisteringOffline.value = true;
+  offlineErrors.value = {};
+  feedback.clear();
+
+  try {
+    const result = await registerOfflinePharmacyClient({
+      name: offlineForm.value.name.trim(),
+      dni: offlineForm.value.dni.replace(/\D+/g, ''),
+      phone: offlineForm.value.phone.trim() || null,
+      titular_consent_confirmed: offlineForm.value.titular_consent_confirmed,
+    });
+
+    foundPatient.value = result.patient;
+    conversionRate.value = {
+      ...conversionRate.value,
+      ...(result.conversion_rate || {}),
+      multiplier_percent: 100,
+      multiplier_label: '1x',
+    };
+    searchQuery.value = result.patient.dni || result.patient.qr_code || '';
+    showOfflineForm.value = false;
+    isEditingClient.value = false;
+    lastAwardReceipt.value = null;
+    amountArs.value = '';
+    manualPoints.value = '';
+    notes.value = '';
+    otcConfirmed.value = false;
+
+    // Abrimos automáticamente el modal del llavero para imprimir o guardar el PDF
+    showKeychainModal.value = true;
+
+    feedback.show({
+      type: 'success',
+      message: result.message || 'Cliente registrado. Ya podés imprimir su llavero QR.',
+      duration: 7000,
+    });
+  } catch (error) {
+    offlineErrors.value = error.errors || {};
+    feedback.show({
+      type: 'error',
+      message: error.message || 'Revisá los datos del cliente antes de emitir el llavero.',
+    });
+  } finally {
+    isRegisteringOffline.value = false;
+  }
+}
+
+function openClientEdit() {
+  if (!foundPatient.value) return;
+  clientEditForm.value = {
+    name: foundPatient.value.name || '',
+    dni: foundPatient.value.dni || '',
+    email: foundPatient.value.email || '',
+    phone: foundPatient.value.phone || '',
+    reason: '',
+    titular_consent_confirmed: false,
+  };
+  clientEditErrors.value = {};
+  isEditingClient.value = true;
+}
+
+function closeClientEdit() {
+  isEditingClient.value = false;
+  clientEditErrors.value = {};
+}
+
+async function handleSaveClientProfile() {
+  if (!foundPatient.value || isSavingClient.value) return;
+
+  isSavingClient.value = true;
+  clientEditErrors.value = {};
+  feedback.clear();
+
+  try {
+    const result = await updatePharmacyClientProfile(foundPatient.value.id, {
+      name: clientEditForm.value.name.trim(),
+      dni: clientEditForm.value.dni.replace(/\D+/g, ''),
+      email: clientEditForm.value.email.trim().toLowerCase() || null,
+      phone: clientEditForm.value.phone.trim() || null,
+      reason: clientEditForm.value.reason.trim() || null,
+      titular_consent_confirmed: clientEditForm.value.titular_consent_confirmed,
+    });
+
+    foundPatient.value = {
+      ...foundPatient.value,
+      ...result.patient,
+    };
+
+    isEditingClient.value = false;
+
+    feedback.show({
+      type: 'success',
+      message: result.message || 'Datos del cliente actualizados con conformidad presencial.',
+    });
+  } catch (error) {
+    clientEditErrors.value = error.errors || {};
+    feedback.show({
+      type: 'error',
+      message: error.message || 'Revisá los campos antes de guardar la rectificación.',
+    });
+  } finally {
+    isSavingClient.value = false;
+  }
+}
+
 async function handleLookupPatient(explicitQuery = null) {
   const query = (explicitQuery ?? searchQuery.value).trim();
   if (!query || isSearching.value) return;
@@ -86,6 +243,9 @@ async function handleLookupPatient(explicitQuery = null) {
   searchQuery.value = query;
   isSearching.value = true;
   foundPatient.value = null;
+  showOfflineForm.value = false;
+  isEditingClient.value = false;
+  clientEditErrors.value = {};
   lastAwardReceipt.value = null;
   awardErrors.value = {};
   feedback.clear();
@@ -93,7 +253,10 @@ async function handleLookupPatient(explicitQuery = null) {
   try {
     const data = await lookupPharmacyPatient(query);
     foundPatient.value = data.patient;
-    conversionRate.value = data.conversion_rate || conversionRate.value;
+    conversionRate.value = {
+      ...conversionRate.value,
+      ...(data.conversion_rate || {}),
+    };
     amountArs.value = '';
     manualPoints.value = '';
     notes.value = '';
@@ -133,7 +296,11 @@ async function handleAwardPoints() {
     const result = await awardOtcPurchasePoints(payload);
 
     // Actualizamos los datos del cliente (incluyendo posible subida de nivel)
-    foundPatient.value = result.patient;
+    foundPatient.value = {
+      ...foundPatient.value,
+      ...result.patient,
+    };
+
     if (result.patient?.tier) {
       conversionRate.value = {
         ...conversionRate.value,
@@ -238,7 +405,7 @@ function formatDate(isoString) {
           Mostrador
         </h1>
         <p class="text-sm text-brand-muted">
-          Escaneá códigos QR con la cámara o ingresá DNI/código manualmente para operar en segundos.
+          Escaneá códigos QR (app o llavero físico), buscá por DNI o registrá nuevos clientes en segundos.
         </p>
       </div>
 
@@ -291,24 +458,41 @@ function formatDate(isoString) {
       :aria-labelledby="activeTab === 'points' ? 'tab-counter-points' : 'tab-counter-coupon'"
     >
       <!-- ================================================================
-           PESTAÑA 1: BUSCAR CLIENTE Y ACREDITAR PUNTOS POR COMPRA OTC
+           PESTAÑA 1: BUSCAR CLIENTE, ALTA SIN CELULAR Y ACREDITAR OTC
            ================================================================ -->
       <section v-if="activeTab === 'points'" aria-labelledby="counter-points-heading" class="space-y-5">
-        <!-- Paso 1: Identificar cliente -->
+        <!-- Paso 1: Identificar cliente o registrar sin celular -->
         <div class="card-duo p-6 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2.5">
             <h2 id="counter-points-heading" class="text-lg font-extrabold text-apothika-charcoal">
               1. Identificar al cliente
             </h2>
 
-            <button
-              type="button"
-              class="btn-duo bg-apothika-emerald text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-2 cursor-pointer"
-              @click="scannerTarget = 'patient'"
-            >
-              <Camera class="w-4 h-4" aria-hidden="true" />
-              <span>Escanear QR</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 text-xs font-bold transition cursor-pointer"
+                :class="
+                  showOfflineForm
+                    ? 'border-apothika-emerald bg-apothika-mint/20 text-apothika-emerald'
+                    : 'border-gray-200 bg-white hover:border-apothika-emerald text-apothika-charcoal'
+                "
+                @click="toggleOfflineForm"
+              >
+                <X v-if="showOfflineForm" class="w-4 h-4" aria-hidden="true" />
+                <UserPlus v-else class="w-4 h-4 text-apothika-emerald" aria-hidden="true" />
+                <span>{{ showOfflineForm ? 'Cerrar alta' : 'Alta sin celular' }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-duo bg-apothika-emerald text-white text-xs font-bold px-4 py-2 rounded-xl inline-flex items-center gap-2 cursor-pointer"
+                @click="scannerTarget = 'patient'"
+              >
+                <Camera class="w-4 h-4" aria-hidden="true" />
+                <span>Escanear QR</span>
+              </button>
+            </div>
           </div>
 
           <form class="flex flex-col sm:flex-row gap-2.5" @submit.prevent="handleLookupPatient()">
@@ -320,7 +504,7 @@ function formatDate(isoString) {
                 id="patient-lookup-input"
                 v-model="searchQuery"
                 type="text"
-                placeholder="Ej: 38456123, APO-DAL-38456123 o email"
+                placeholder="Ej: 38456123, APO-DAL-1-38456123 o email"
                 required
               />
             </div>
@@ -330,33 +514,185 @@ function formatDate(isoString) {
               <span>Buscar</span>
             </LoaderButton>
           </form>
+
+          <!-- Formulario de alta presencial para clientes sin celular (Llavero físico QR) -->
+          <div
+            v-if="showOfflineForm"
+            class="rounded-2xl border-2 border-apothika-emerald/30 bg-apothika-offwhite/80 p-5 space-y-4"
+          >
+            <div class="space-y-1">
+              <h3 class="text-base font-extrabold text-apothika-emerald inline-flex items-center gap-2">
+                <KeyRound class="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>Alta rápida con llavero físico QR (sin celular)</span>
+              </h3>
+              <p class="text-xs text-brand-muted leading-relaxed">
+                Pensado para adultos mayores o clientes sin smartphone. No requiere correo ni contraseña: al registrar, generamos al instante su llavero con QR listo para imprimir.
+              </p>
+            </div>
+
+            <form class="space-y-4" novalidate @submit.prevent="handleRegisterOfflineClient">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div class="sm:col-span-2">
+                  <BaseLabel for="offline-client-name">Nombre y apellido</BaseLabel>
+                  <BaseInput
+                    id="offline-client-name"
+                    v-model="offlineForm.name"
+                    type="text"
+                    maxlength="120"
+                    placeholder="Ej: Marta Beatriz Sosa"
+                    :has-error="Boolean(offlineErrors.name)"
+                    required
+                  />
+                  <p v-if="offlineErrors.name" class="mt-1 text-xs font-medium text-game-error">
+                    {{ offlineErrors.name[0] }}
+                  </p>
+                </div>
+
+                <div>
+                  <BaseLabel for="offline-client-dni">DNI (sin puntos)</BaseLabel>
+                  <BaseInput
+                    id="offline-client-dni"
+                    v-model="offlineForm.dni"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="12"
+                    placeholder="Ej: 12456789"
+                    :has-error="Boolean(offlineErrors.dni)"
+                    required
+                  />
+                  <p v-if="offlineErrors.dni" class="mt-1 text-xs font-medium text-game-error">
+                    {{ offlineErrors.dni[0] }}
+                  </p>
+                </div>
+
+                <div>
+                  <BaseLabel for="offline-client-phone">Teléfono de contacto (opcional)</BaseLabel>
+                  <BaseInput
+                    id="offline-client-phone"
+                    v-model="offlineForm.phone"
+                    type="tel"
+                    maxlength="30"
+                    placeholder="Ej: 221 555-0192"
+                    :has-error="Boolean(offlineErrors.phone)"
+                  />
+                  <p v-if="offlineErrors.phone" class="mt-1 text-xs font-medium text-game-error">
+                    {{ offlineErrors.phone[0] }}
+                  </p>
+                </div>
+              </div>
+
+              <!-- Declaración de conformidad presencial (Ley 25.326) -->
+              <div
+                class="rounded-2xl border-2 p-3.5 transition bg-white"
+                :class="
+                  offlineErrors.titular_consent_confirmed
+                    ? 'border-game-error bg-game-error/8'
+                    : 'border-apothika-emerald/25'
+                "
+              >
+                <label for="offline-consent-check" class="flex items-start gap-3 cursor-pointer">
+                  <input
+                    id="offline-consent-check"
+                    v-model="offlineForm.titular_consent_confirmed"
+                    type="checkbox"
+                    class="mt-1 w-4 h-4 accent-apothika-emerald rounded cursor-pointer shrink-0"
+                  />
+                  <span class="text-xs leading-relaxed text-apothika-charcoal">
+                    <strong class="font-extrabold">Conformidad presencial (Ley N.º 25.326):</strong>
+                    confirmo que el cliente aceptó personalmente adherirse al club de beneficios en mostrador con sus datos mínimos y recibir su llavero identificador con QR.
+                  </span>
+                </label>
+                <p
+                  v-if="offlineErrors.titular_consent_confirmed"
+                  class="mt-2 text-xs font-bold text-game-error"
+                >
+                  {{ offlineErrors.titular_consent_confirmed[0] }}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap justify-end gap-2.5">
+                <button
+                  type="button"
+                  class="px-4 py-2 rounded-xl border-2 border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-apothika-charcoal transition cursor-pointer"
+                  :disabled="isRegisteringOffline"
+                  @click="toggleOfflineForm"
+                >
+                  Cancelar
+                </button>
+                <LoaderButton
+                  :loading="isRegisteringOffline"
+                  :disabled="!offlineForm.titular_consent_confirmed"
+                  variant="apothika"
+                >
+                  <KeyRound class="w-4 h-4" aria-hidden="true" />
+                  <span>Registrar y generar llavero QR</span>
+                </LoaderButton>
+              </div>
+            </form>
+          </div>
         </div>
 
-        <!-- Paso 2: Cliente identificado + Formulario OTC -->
+        <!-- Paso 2: Cliente identificado + Edición asistida + Formulario OTC -->
         <div v-if="foundPatient" class="card-duo p-6 space-y-6 border-apothika-emerald/35">
-          <!-- Ficha del cliente + Nivel -->
+          <!-- Ficha del cliente + Nivel + Acciones -->
           <div class="rounded-2xl bg-apothika-offwhite border-2 border-apothika-emerald/15 p-4 space-y-3">
             <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="space-y-0.5">
-                <p class="text-xs font-bold uppercase tracking-wider text-apothika-emerald inline-flex items-center gap-1.5">
-                  <UserCheck class="w-4 h-4" aria-hidden="true" />
-                  <span>Cliente identificado</span>
-                </p>
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="text-xs font-bold uppercase tracking-wider text-apothika-emerald inline-flex items-center gap-1.5">
+                    <UserCheck class="w-4 h-4" aria-hidden="true" />
+                    <span>Cliente identificado</span>
+                  </p>
+                  <span
+                    v-if="foundPatient.has_physical_keychain"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-apothika-mint/25 text-apothika-emerald text-[11px] font-extrabold"
+                  >
+                    <KeyRound class="w-3 h-3" aria-hidden="true" />
+                    <span>Llavero físico QR</span>
+                  </span>
+                </div>
+
                 <h3 class="text-lg font-extrabold text-apothika-charcoal">
                   {{ foundPatient.name }}
                 </h3>
                 <p class="text-xs text-brand-muted">
-                  DNI {{ foundPatient.dni }} · {{ foundPatient.email }}
+                  DNI {{ foundPatient.dni }}
+                  <span v-if="foundPatient.email"> · {{ foundPatient.email }}</span>
+                  <span v-else> · Sin correo (uso presencial)</span>
+                  <span v-if="foundPatient.phone"> · Tel. {{ foundPatient.phone }}</span>
                 </p>
               </div>
 
-              <div class="text-right">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-brand-muted">
-                  Saldo actual
-                </p>
-                <p class="text-xl font-heading font-extrabold text-apothika-emerald">
-                  {{ formatNumber(foundPatient.points_balance) }} pts
-                </p>
+              <div class="flex flex-col items-end gap-2">
+                <div class="text-right">
+                  <p class="text-[11px] font-bold uppercase tracking-wider text-brand-muted">
+                    Saldo actual
+                  </p>
+                  <p class="text-xl font-heading font-extrabold text-apothika-emerald">
+                    {{ formatNumber(foundPatient.points_balance) }} pts
+                  </p>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-apothika-emerald/30 bg-white hover:border-apothika-emerald text-xs font-bold text-apothika-emerald transition cursor-pointer"
+                    @click="showKeychainModal = true"
+                  >
+                    <KeyRound class="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Llavero QR</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-gray-200 bg-white hover:border-apothika-emerald text-xs font-bold text-apothika-charcoal transition cursor-pointer"
+                    @click="isEditingClient ? closeClientEdit() : openClientEdit()"
+                  >
+                    <X v-if="isEditingClient" class="w-3.5 h-3.5 text-brand-muted" aria-hidden="true" />
+                    <Pencil v-else class="w-3.5 h-3.5 text-apothika-emerald" aria-hidden="true" />
+                    <span>{{ isEditingClient ? 'Cerrar edición' : 'Editar datos' }}</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -373,6 +709,160 @@ function formatDate(isoString) {
                 <span>Multiplicador {{ foundPatient.tier.multiplier_label }} OTC</span>
               </span>
             </div>
+
+            <p
+              v-if="foundPatient.profile_updated_at && !isEditingClient"
+              class="pt-2 border-t border-gray-200/80 text-[11px] text-brand-muted flex items-center gap-1.5"
+            >
+              <ShieldCheck class="w-3.5 h-3.5 text-apothika-emerald shrink-0" aria-hidden="true" />
+              <span>
+                Última actualización: {{ formatDate(foundPatient.profile_updated_at) }}
+                <template v-if="foundPatient.profile_updated_by?.name">
+                  por {{ foundPatient.profile_updated_by.name }}
+                </template>
+              </span>
+            </p>
+          </div>
+
+          <!-- Formulario de edición asistida en mostrador (Ley 25.326) -->
+          <div
+            v-if="isEditingClient"
+            class="rounded-2xl border-2 border-apothika-emerald/30 bg-white p-5 space-y-4"
+          >
+            <div class="space-y-1">
+              <h3 class="text-base font-extrabold text-apothika-emerald inline-flex items-center gap-2">
+                <ShieldCheck class="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span>Rectificación asistida de datos del cliente</span>
+              </h3>
+              <p class="text-xs text-brand-muted leading-relaxed">
+                Usá este formulario solo si el cliente solicita presencialmente corregir un error de tipeo o actualizar su contacto. No modifica contraseña, rol ni saldo de puntos.
+              </p>
+            </div>
+
+            <form class="space-y-4" novalidate @submit.prevent="handleSaveClientProfile">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div class="sm:col-span-2">
+                  <BaseLabel for="edit-client-name">Nombre y apellido</BaseLabel>
+                  <BaseInput
+                    id="edit-client-name"
+                    v-model="clientEditForm.name"
+                    type="text"
+                    maxlength="120"
+                    :has-error="Boolean(clientEditErrors.name)"
+                    required
+                  />
+                  <p v-if="clientEditErrors.name" class="mt-1 text-xs font-medium text-game-error">
+                    {{ clientEditErrors.name[0] }}
+                  </p>
+                </div>
+
+                <div>
+                  <BaseLabel for="edit-client-dni">DNI (sin puntos)</BaseLabel>
+                  <BaseInput
+                    id="edit-client-dni"
+                    v-model="clientEditForm.dni"
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="12"
+                    :has-error="Boolean(clientEditErrors.dni)"
+                    required
+                  />
+                  <p v-if="clientEditErrors.dni" class="mt-1 text-xs font-medium text-game-error">
+                    {{ clientEditErrors.dni[0] }}
+                  </p>
+                </div>
+
+                <div>
+                  <BaseLabel for="edit-client-phone">Teléfono (opcional)</BaseLabel>
+                  <BaseInput
+                    id="edit-client-phone"
+                    v-model="clientEditForm.phone"
+                    type="tel"
+                    maxlength="30"
+                    placeholder="Ej: 11 5555-4321"
+                    :has-error="Boolean(clientEditErrors.phone)"
+                  />
+                  <p v-if="clientEditErrors.phone" class="mt-1 text-xs font-medium text-game-error">
+                    {{ clientEditErrors.phone[0] }}
+                  </p>
+                </div>
+
+                <div class="sm:col-span-2">
+                  <BaseLabel for="edit-client-email">
+                    {{ foundPatient.email ? 'Correo electrónico' : 'Correo electrónico (opcional para llavero físico)' }}
+                  </BaseLabel>
+                  <BaseInput
+                    id="edit-client-email"
+                    v-model="clientEditForm.email"
+                    type="email"
+                    maxlength="255"
+                    :has-error="Boolean(clientEditErrors.email)"
+                  />
+                  <p v-if="clientEditErrors.email" class="mt-1 text-xs font-medium text-game-error">
+                    {{ clientEditErrors.email[0] }}
+                  </p>
+                </div>
+
+                <div class="sm:col-span-2">
+                  <BaseLabel for="edit-client-reason">Motivo de la rectificación (opcional)</BaseLabel>
+                  <BaseInput
+                    id="edit-client-reason"
+                    v-model="clientEditForm.reason"
+                    type="text"
+                    maxlength="180"
+                    placeholder="Ej: Corrección de error de tipeo en apellido a pedido del titular"
+                  />
+                </div>
+              </div>
+
+              <!-- Declaración de conformidad presencial (Ley 25.326) -->
+              <div
+                class="rounded-2xl border-2 p-3.5 transition"
+                :class="
+                  clientEditErrors.titular_consent_confirmed
+                    ? 'border-game-error bg-game-error/8'
+                    : 'border-apothika-emerald/25 bg-apothika-offwhite'
+                "
+              >
+                <label for="titular-consent-check" class="flex items-start gap-3 cursor-pointer">
+                  <input
+                    id="titular-consent-check"
+                    v-model="clientEditForm.titular_consent_confirmed"
+                    type="checkbox"
+                    class="mt-1 w-4 h-4 accent-apothika-emerald rounded cursor-pointer shrink-0"
+                  />
+                  <span class="text-xs leading-relaxed text-apothika-charcoal">
+                    <strong class="font-extrabold">Conformidad presencial (Ley N.º 25.326):</strong>
+                    confirmo que el cliente titular solicitó y autorizó personalmente esta rectificación en mostrador, quedando registro de fecha y responsable.
+                  </span>
+                </label>
+                <p
+                  v-if="clientEditErrors.titular_consent_confirmed"
+                  class="mt-2 text-xs font-bold text-game-error"
+                >
+                  {{ clientEditErrors.titular_consent_confirmed[0] }}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap justify-end gap-2.5">
+                <button
+                  type="button"
+                  class="px-4 py-2 rounded-xl border-2 border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-apothika-charcoal transition cursor-pointer"
+                  :disabled="isSavingClient"
+                  @click="closeClientEdit"
+                >
+                  Cancelar
+                </button>
+                <LoaderButton
+                  :loading="isSavingClient"
+                  :disabled="!clientEditForm.titular_consent_confirmed"
+                  variant="apothika"
+                >
+                  <Save class="w-4 h-4" aria-hidden="true" />
+                  <span>Guardar rectificación</span>
+                </LoaderButton>
+              </div>
+            </form>
           </div>
 
           <!-- Formulario de carga OTC -->
@@ -618,11 +1108,19 @@ function formatDate(isoString) {
       :title="scannerTarget === 'patient' ? 'Escanear pase del cliente' : 'Escanear cupón de beneficio'"
       :hint="
         scannerTarget === 'patient'
-          ? 'Apuntá la cámara al código QR de la pantalla de Inicio del cliente.'
+          ? 'Apuntá la cámara al código QR de la app o del llavero físico del cliente.'
           : 'Apuntá la cámara al código QR dentro de Mis Cupones del cliente.'
       "
       @scanned="handleQrScanned"
       @close="scannerTarget = null"
+    />
+
+    <!-- Modal de vista previa e impresión de llavero físico QR -->
+    <PhysicalKeychainModal
+      v-if="showKeychainModal && foundPatient"
+      :client="foundPatient"
+      :pharmacy="loggedUser.pharmacy"
+      @close="showKeychainModal = false"
     />
   </main>
 </template>

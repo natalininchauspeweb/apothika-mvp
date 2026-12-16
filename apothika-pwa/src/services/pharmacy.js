@@ -8,7 +8,7 @@ export async function fetchPharmacyDashboard() {
 }
 
 /**
- * Busca un paciente de la farmacia por código QR, DNI o correo electrónico.
+ * Busca un cliente de la farmacia por código QR, DNI o correo electrónico.
  */
 export async function lookupPharmacyPatient(query) {
   const params = new URLSearchParams({ q: query.trim() });
@@ -16,7 +16,29 @@ export async function lookupPharmacyPatient(query) {
 }
 
 /**
- * Acredita puntos a un paciente por compra de venta libre (OTC) en mostrador.
+ * [B2B] Alta rápida presencial de un cliente sin celular (llavero físico con QR).
+ * No requiere correo ni contraseña y registra conformidad presencial (Ley 25.326).
+ */
+export async function registerOfflinePharmacyClient(payload) {
+  return apiRequest('/pharmacy/patients/offline', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+/**
+ * [B2B] Rectifica los datos de un cliente de la farmacia con constancia de
+ * conformidad presencial del titular (Ley 25.326).
+ */
+export async function updatePharmacyClientProfile(patientId, payload) {
+  return apiRequest(`/pharmacy/patients/${patientId}`, {
+    method: 'PATCH',
+    body: payload,
+  });
+}
+
+/**
+ * Acredita puntos a un cliente por compra de venta libre (OTC) en mostrador.
  */
 export async function awardOtcPurchasePoints(payload) {
   return apiRequest('/pharmacy/points/award', {

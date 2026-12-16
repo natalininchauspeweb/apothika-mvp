@@ -39,6 +39,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'profile_updated_at' => 'datetime',
+            'keychain_issued_at' => 'datetime',
+            'has_physical_keychain' => 'boolean',
             'password' => 'hashed',
             'points_balance' => 'integer',
         ];

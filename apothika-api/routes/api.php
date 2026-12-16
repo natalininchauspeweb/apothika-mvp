@@ -57,6 +57,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->group(function () {
             Route::get('/dashboard', [PharmacyPointsController::class, 'dashboard']);
             Route::get('/patients/lookup', [PharmacyPointsController::class, 'lookupPatient']);
+            Route::post('/patients/offline', [PharmacyPointsController::class, 'registerOfflineClient']);
             Route::patch('/patients/{patient}', [ProfileController::class, 'updateClientByPharmacy']);
             Route::post('/points/award', [PharmacyPointsController::class, 'awardPurchasePoints']);
 

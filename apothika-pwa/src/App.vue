@@ -198,8 +198,25 @@ onMounted(async () => {
           </ul>
         </nav>
 
-        <div class="flex items-center gap-3 shrink-0">
-          <span class="hidden sm:inline text-xs font-medium text-white/85">
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <!-- Acceso a Mi Perfil para Clientes (B2C) -->
+          <RouterLink
+            v-if="loggedUser.role === 'patient'"
+            :to="{ name: 'patient.profile' }"
+            :aria-current="route.name === 'patient.profile' ? 'page' : undefined"
+            aria-label="Mi perfil"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition"
+            :class="
+              route.name === 'patient.profile'
+                ? 'bg-brand-secondary text-white'
+                : 'bg-white/10 hover:bg-white/20 text-white/90'
+            "
+          >
+            <User class="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span class="hidden sm:inline max-w-28 truncate">{{ loggedUser.name }}</span>
+          </RouterLink>
+
+          <span v-else class="hidden sm:inline text-xs font-medium text-white/85">
             {{ loggedUser.name }}
           </span>
 

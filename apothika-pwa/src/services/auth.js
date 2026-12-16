@@ -9,8 +9,12 @@ const EMPTY_USER = {
   email: null,
   role: null,
   dni: null,
+  phone: null,
   points_balance: 0,
   qr_code: null,
+  profile_updated_by: null,
+  profile_updated_at: null,
+  profile_update_reason: null,
   pharmacy: null,
 };
 
@@ -133,6 +137,23 @@ export async function logout() {
     setStoredToken(null);
     setLoggedUser(null);
   }
+}
+
+/**
+ * [B2C] Permite al cliente rectificar sus propios datos de perfil
+ * y actualiza inmediatamente el estado global en toda la interfaz.
+ */
+export async function updateOwnProfile(payload) {
+  const data = await apiRequest('/patient/profile', {
+    method: 'PATCH',
+    body: payload,
+  });
+
+  if (data.user) {
+    setLoggedUser(data.user);
+  }
+
+  return data;
 }
 
 /**

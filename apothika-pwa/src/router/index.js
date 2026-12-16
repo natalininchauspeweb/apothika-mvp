@@ -8,6 +8,7 @@ import PatientHomeView from '../views/patient/PatientHomeView.vue';
 import PatientTriviasView from '../views/patient/PatientTriviasView.vue';
 import PatientRewardsView from '../views/patient/PatientRewardsView.vue';
 import PatientCouponsView from '../views/patient/PatientCouponsView.vue';
+import PatientProfileView from '../views/patient/PatientProfileView.vue';
 import PharmacyDashboardView from '../views/pharmacy/PharmacyDashboardView.vue';
 import PharmacyCounterView from '../views/pharmacy/PharmacyCounterView.vue';
 import PharmacyRewardsView from '../views/pharmacy/PharmacyRewardsView.vue';
@@ -93,6 +94,18 @@ const routes = [
       role: 'patient',
       theme: 'b2c',
       title: 'Mis cupones',
+    },
+  },
+  {
+    path: '/cliente/perfil',
+    alias: '/paciente/perfil',
+    name: 'patient.profile',
+    component: PatientProfileView,
+    meta: {
+      requiresAuth: true,
+      role: 'patient',
+      theme: 'b2c',
+      title: 'Mi perfil',
     },
   },
   {
