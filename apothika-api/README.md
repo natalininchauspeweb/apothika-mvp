@@ -1,59 +1,100 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# APOTHIKA API (`apothika-api`)
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Backend API RESTful multi-tenant desarrollado en **Laravel 12 (PHP 8.3)** para la plataforma **APOTHIKA**. Gestiona autenticación *stateless* con Sanctum, motor transaccional de puntos y niveles, analítica comercial OTC, inclusión presencial con llaveros QR, grupo familiar, manifiesto PWA *White-Label* dinámico y notificaciones **Web Push (VAPID)**.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Requisitos
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- PHP `>= 8.2` (recomendado `8.3`) con extensiones `pdo_mysql`, `gd`, `mbstring`, `bcmath`, `openssl`, `curl`, `zip`.
+- Composer 2.
+- MySQL 8 / MariaDB.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Instalación y Configuración Local
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+```bash
+cd apothika-api
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan storage:link
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 1. Variables de entorno (`.env`)
 
-## Laravel Sponsors
+Configurá la conexión a base de datos, la URL del frontend y las claves **VAPID** para Web Push:
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+```env
+APP_URL=http://127.0.0.1:8000
+FRONTEND_URL=http://localhost:5173
 
-### Premium Partners
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=apothika
+DB_USERNAME=root
+DB_PASSWORD=
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+VAPID_SUBJECT=mailto:soporte@apothika.app
+VAPID_PUBLIC_KEY=tu_clave_publica_vapid
+VAPID_PRIVATE_KEY=tu_clave_privada_vapid
+```
 
-## Contributing
+Para generar un par de claves VAPID nuevas:
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+php -r "require 'vendor/autoload.php'; print_r(Minishlink\WebPush\VAPID::createVapidKeys());"
+```
 
-## Code of Conduct
+> **Nota para Windows / XAMPP:** si OpenSSL no encuentra su configuración al generar claves o enviar notificaciones locales, definí la variable de entorno `OPENSSL_CONF="C:/xampp/apache/conf/openssl.cnf"`.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 2. Migraciones y Seeders de demostración
 
-## Security Vulnerabilities
+```bash
+php artisan migrate
+php artisan db:seed
+php artisan db:seed --class=TriviaSeeder
+php artisan db:seed --class=DemoKeychainSeeder
+php artisan db:seed --class=DemoPresentationSeeder
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+- `DemoKeychainSeeder`: crea la cuenta offline con llavero físico QR de **Beatriz Sosa** (`DNI: 12456789` · `QR: APO-DAL-12456789`).
+- `DemoPresentationSeeder`: vincula a Beatriz al grupo familiar de Camila y carga actividad comercial OTC distribuida en distintos períodos (`7d`, `30d`, `all`) de forma idempotente.
 
-## License
+### 3. Levantar el servidor
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+php artisan serve
+```
+
+---
+
+## Estructura Técnica Destacada
+
+- `app/Services/PointsService.php`: motor centralizado de puntos, aritmética entera exacta, niveles históricos, lista blanca de rubros OTC y transacciones ACID con `lockForUpdate()`.
+- `app/Services/WebPushService.php`: despacho VAPID *post-commit* tolerante a fallos (timeout corto, limpieza automática de suscripciones `410 Gone` y notificación a cuidadores familiares).
+- `app/Http/Controllers/PwaManifestController.php`: genera dinámicamente `/api/manifest.webmanifest` e íconos PNG (`192x192` y `512x512`) por farmacia usando GD.
+- `app/Http/Controllers/Api/`: controladores segregados por dominio (`AuthController`, `PatientPointsController`, `FamilyLinkController`, `PushSubscriptionController`, `PharmacyPointsController`, `CouponController`, `RewardController`, `TriviaController`, `ProfileController`, `PharmacyController`).
+
+---
+
+## Principales Grupos de Endpoints (`/api`)
+
+| Grupo | Acceso | Funcionalidad |
+| :--- | :--- | :--- |
+| `/manifest.webmanifest`, `/pwa-icon/{size}`, `/pharmacies/{slug}/branding` | Público | Identidad *White-Label* e instalabilidad PWA dinámica |
+| `/auth/register`, `/auth/login`, `/auth/me`, `/auth/logout` | Público / Sanctum | Autenticación con Bearer Tokens |
+| `/patient/points`, `/patient/profile`, `/patient/family/*` | `role:patient` | Saldo, niveles, perfil auditado y grupo familiar |
+| `/patient/push/config`, `/patient/push/subscribe`, `/patient/push/test` | `role:patient` | Suscripción, baja y prueba de Web Push VAPID |
+| `/patient/trivias/*`, `/patient/rewards/*`, `/patient/coupons` | `role:patient` | Trivias estacionales, canjes y cupones |
+| `/pharmacy/dashboard` | `role:pharmacy` | Analítica comercial (`?period=7d\|30d\|all`), rankings e inclusión digital |
+| `/pharmacy/patients/*`, `/pharmacy/points/award`, `/pharmacy/coupons/validate` | `role:pharmacy` | Mostrador: lookup, alta sin celular, rectificación asistida, OTC y canjes en caja |
+| `/pharmacy/rewards/*`, `/pharmacy/branding` | `role:pharmacy` | Gestión de catálogo y marca blanca |
+
+---
+
+## Despliegue en Producción (Railway)
+
+El repositorio incluye un `Dockerfile` basado en `php:8.3-apache` que compila dependencias de producción, configura el puerto dinámico `$PORT`, ejecuta `php artisan migrate --force` y corre los seeders idempotentes automáticamente al iniciar el contenedor.
